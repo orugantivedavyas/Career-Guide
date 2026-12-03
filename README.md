@@ -35,5 +35,15 @@ Career Guide is a full-stack personal AI career companion built to help students
 3. Vercel reads `vercel.json`, `api/index.ts`, and `engines.node` (`22.x`) automatically.
    > **Note:** On Vercel serverless functions, SQLite runs inside `/tmp/career-guide-data`, so newly registered data resets on cold starts/redeployments. For persistent multi-user database storage, host `npm start` on a persistent Node.js server with disk storage.
 
+## Testing
+Run the automated unit, API integration, and UI component test suite:
+```bash
+npm test
+```
+Test suites in `tests/` cover:
+- `tests/auth.test.ts`: `scrypt` password hashing, timing-safe verification, and HMAC session token validation.
+- `tests/api.integration.test.ts`: End-to-end Express API checks for registration/login validation, single-request workspace loading, cross-user row isolation, URL sanitization, role authorization, and account cleanup.
+- `tests/client.test.tsx`: Safe external URL sanitization and React UI component rendering checks.
+
 ## Demo Student Account
-Click **Explore Demo Student (Aarav)** on the landing or login page to sign in as a seeded 2nd-year B.Tech CSE student (`aarav.kulkarni@demo.edu`) knowing Java Basics, SQL Basics, and Beginner Python with 45 mins/day.
+Click **Try Demo Student (Aarav Kulkarni)** on the landing or login page to sign in as a seeded 2nd-year B.Tech CSE student (`aarav.kulkarni@demo.edu`) knowing Java Basics, SQL Basics, and Beginner Python with 45 mins/day.
