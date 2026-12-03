@@ -1,5 +1,5 @@
-import { useState, type FormEvent } from 'react';
-import { Compass, ArrowLeft } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { Compass, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import type { PageId, User } from '../types';
 import { apiRequest, setAuthToken } from '../lib/api';
 
@@ -9,6 +9,7 @@ interface AuthPagesProps {
   onAuthSuccess: (user: User, isNewRegistration?: boolean) => void;
   onDemoSignIn: () => void;
   demoLoading: boolean;
+  demoError?: string;
 }
 
 export function AuthPages({
@@ -17,10 +18,12 @@ export function AuthPages({
   onAuthSuccess,
   onDemoSignIn,
   demoLoading,
+  demoError,
 }: AuthPagesProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -32,22 +35,48 @@ export function AuthPages({
   const [resetMessage, setResetMessage] = useState('');
   const [previewResetCode, setPreviewResetCode] = useState('');
 
+  useEffect(() => {
+    setError('');
+    setResetMode(false);
+    setResetMessage('');
+  }, [mode]);
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
+
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+      setError('Please enter a valid email address.');
+      return;
+    }
+    if (mode === 'signup') {
+      if (fullName.trim().length < 2) {
+        setError('Full name must be at least 2 characters.');
+        return;
+      }
+      if (password.length < 8) {
+        setError('Password must be at least 8 characters long.');
+        return;
+      }
+    } else if (!password) {
+      setError('Please enter your password.');
+      return;
+    }
+
     setLoading(true);
     try {
       if (mode === 'signup') {
         const res = await apiRequest<{ token: string; user: User }>('/api/auth/register', {
           method: 'POST',
-          body: JSON.stringify({ fullName, email, password }),
+          body: JSON.stringify({ fullName: fullName.trim(), email: cleanEmail, password }),
         });
         setAuthToken(res.token);
         onAuthSuccess(res.user, true);
       } else {
         const res = await apiRequest<{ token: string; user: User }>('/api/auth/login', {
           method: 'POST',
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify({ email: cleanEmail, password }),
         });
         setAuthToken(res.token);
         onAuthSuccess(res.user, false);
@@ -97,6 +126,8 @@ export function AuthPages({
     }
   }
 
+  const displayedError = error || demoError;
+
   return (
     <div className="min-h-screen bg-[#FAF9FC] flex flex-col justify-center items-center p-6">
       <div className="w-full max-w-md flex flex-col gap-5">
@@ -128,13 +159,19 @@ export function AuthPages({
                 </p>
               </div>
 
-              {error && (
+              {displayedError && (
                 <div role="alert" className="p-3 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
-                  {error}
+                  {displayedError}
                 </div>
               )}
 
-              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+              {resetMessage && (
+                <div className="p-3 rounded-lg bg-[#D1FAE5] text-[#064E3B] text-sm">
+                  {resetMessage}
+                </div>
+              )}
+
+              <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-4">
                 {mode === 'signup' && (
                   <div className="flex flex-col gap-1.5">
                     <label htmlFor="fullName" className="text-sm font-medium text-[#1B1B1E]">
@@ -143,8 +180,6 @@ export function AuthPages({
                     <input
                       id="fullName"
                       type="text"
-                      required
-                      minLength={2}
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="e.g. Ananya Sharma"
@@ -160,7 +195,7 @@ export function AuthPages({
                   <input
                     id="email"
                     type="email"
-                    required
+                    autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="student@example.edu"
@@ -186,16 +221,25 @@ export function AuthPages({
                       </button>
                     )}
                   </div>
-                  <input
-                    id="password"
-                    type="password"
-                    required
-                    minLength={8}
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    placeholder="At least 8 characters"
-                    className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm focus:outline-none focus:ring-2 focus:ring-[#0369A1]"
-                  />
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'}
+                      className="w-full px-3.5 py-2.5 pr-10 rounded-lg border border-[#C4C6CF] text-sm focus:outline-none focus:ring-2 focus:ring-[#0369A1]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-[#565F6E] hover:text-[#1B1B1E] cursor-pointer"
+                    >
+                      {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
                 </div>
 
                 <button
@@ -220,6 +264,10 @@ export function AuthPages({
                 >
                   {demoLoading ? 'Signing in...' : 'Try Demo Student (Aarav Kulkarni · B.Tech Sem 3)'}
                 </button>
+
+                <p className="text-center text-xs text-[#565F6E] font-mono">
+                  Demo credentials: aarav.kulkarni@demo.edu / DemoStudent123!
+                </p>
 
                 <p className="text-center text-sm text-[#44474E]">
                   {mode === 'signup' ? (

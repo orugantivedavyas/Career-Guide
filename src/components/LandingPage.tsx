@@ -5,9 +5,10 @@ interface LandingPageProps {
   onNavigate: (page: PageId) => void;
   onDemoSignIn: () => void;
   demoLoading: boolean;
+  demoError?: string;
 }
 
-export function LandingPage({ onNavigate, onDemoSignIn, demoLoading }: LandingPageProps) {
+export function LandingPage({ onNavigate, onDemoSignIn, demoLoading, demoError }: LandingPageProps) {
   return (
     <div className="min-h-screen bg-[#FAF9FC] text-[#1B1B1E] flex flex-col">
       {/* Strict 3-Zone Top Bar */}
@@ -69,6 +70,11 @@ export function LandingPage({ onNavigate, onDemoSignIn, demoLoading }: LandingPa
             <p className="text-base leading-relaxed text-[#44474E] max-w-xl">
               Career Guide connects your current school stream, college subjects, existing skills, and daily study time into one practical roadmap — paired with skill gap checks, beginner projects, learning resources, and verified opportunity tracking.
             </p>
+            {demoError && (
+              <div role="alert" className="p-3 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
+                {demoError}
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
                 type="button"

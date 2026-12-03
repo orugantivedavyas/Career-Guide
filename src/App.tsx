@@ -43,8 +43,10 @@ import {
 
 export default function App() {
   const [user, setUser] = useState<User | null>(null);
+  const [checkingSession, setCheckingSession] = useState(true);
   const [activePage, setActivePage] = useState<PageId>('landing');
   const [demoLoading, setDemoLoading] = useState(false);
+  const [demoError, setDemoError] = useState('');
 
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [directions, setDirections] = useState<CareerDirection[]>([]);
@@ -61,6 +63,22 @@ export default function App() {
   const [totalTrackedProjectsCount, setTotalTrackedProjectsCount] = useState(5);
   const [completedCoursesCount, setCompletedCoursesCount] = useState(0);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
+
+  useEffect(() => {
+    apiRequest<{ user: User }>('/api/auth/me')
+      .then((res) => {
+        if (res.user) {
+          setUser(res.user);
+          setActivePage('dashboard');
+        }
+      })
+      .catch(() => {
+        // Not signed in
+      })
+      .finally(() => {
+        setCheckingSession(false);
+      });
+  }, []);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoadingWorkspace(true);
@@ -123,12 +141,14 @@ export default function App() {
   }, [user, loadWorkspaceData]);
 
   async function handleAuthSuccess(loggedUser: User, isNewRegistration = false) {
+    setDemoError('');
     setUser(loggedUser);
     setActivePage(isNewRegistration ? 'onboarding' : 'dashboard');
   }
 
   async function handleDemoSignIn() {
     setDemoLoading(true);
+    setDemoError('');
     try {
       const res = await apiRequest<{ token: string; user: User }>('/api/auth/demo-login', {
         method: 'POST',
@@ -136,12 +156,19 @@ export default function App() {
       setAuthToken(res.token);
       setUser(res.user);
       setActivePage('dashboard');
+    } catch (err) {
+      setDemoError(err instanceof Error ? err.message : 'Demo sign-in failed. Please try again.');
     } finally {
       setDemoLoading(false);
     }
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      await apiRequest('/api/auth/logout', { method: 'POST' });
+    } catch {
+      // Ignore network errors during logout
+    }
     setAuthToken(null);
     setUser(null);
     setProfile(null);
@@ -169,6 +196,14 @@ export default function App() {
     setProfile((prev) => (prev ? { ...prev, dailyStudyMinutes: res.dailyMinutes } : prev));
   }
 
+  if (checkingSession) {
+    return (
+      <div className="min-h-screen bg-[#FAF9FC] flex items-center justify-center p-6 text-sm text-[#44474E]">
+        Loading Career Guide...
+      </div>
+    );
+  }
+
   if (!user) {
     if (activePage === 'login' || activePage === 'signup') {
       return (
@@ -178,6 +213,7 @@ export default function App() {
           onAuthSuccess={handleAuthSuccess}
           onDemoSignIn={handleDemoSignIn}
           demoLoading={demoLoading}
+          demoError={demoError}
         />
       );
     }
@@ -186,6 +222,7 @@ export default function App() {
         onNavigate={setActivePage}
         onDemoSignIn={handleDemoSignIn}
         demoLoading={demoLoading}
+        demoError={demoError}
       />
     );
   }

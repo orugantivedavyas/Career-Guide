@@ -3,10 +3,12 @@ import { Router } from 'express';
 import { db, parseJsonArray, parseJsonNumberArray } from './db.ts';
 import {
   AuthenticatedRequest,
+  clearSessionCookie,
   createRateLimiter,
   hashPassword,
   requireAdmin,
   requireAuth,
+  setSessionCookie,
   signSessionToken,
   verifyPassword,
 } from './auth.ts';
@@ -22,7 +24,7 @@ import type { ApplicationStatus, SkillStatus, TaskStatus } from '../src/types.ts
 
 export const apiRouter = Router();
 
-const authLimiter = createRateLimiter(30, 15 * 60 * 1000);
+const authLimiter = createRateLimiter(60, 15 * 60 * 1000);
 const aiLimiter = createRateLimiter(25, 10 * 60 * 1000);
 
 function getAdminSecretHash(): string | null {
@@ -155,6 +157,7 @@ apiRouter.post('/auth/register', authLimiter, (req, res) => {
   );
 
   const token = signSessionToken(userId, cleanEmail, 'student');
+  setSessionCookie(req, res, token);
   res.status(201).json({
     token,
     user: { id: userId, email: cleanEmail, fullName: cleanName, role: 'student', createdAt: new Date().toISOString() },
@@ -183,6 +186,7 @@ apiRouter.post('/auth/login', authLimiter, (req, res) => {
   }
 
   const token = signSessionToken(user.id, user.email, user.role);
+  setSessionCookie(req, res, token);
   res.json({
     token,
     user: {
@@ -195,7 +199,7 @@ apiRouter.post('/auth/login', authLimiter, (req, res) => {
   });
 });
 
-apiRouter.post('/auth/demo-login', authLimiter, (_req, res) => {
+apiRouter.post('/auth/demo-login', authLimiter, (req, res) => {
   const user = db
     .prepare('SELECT id, email, full_name, role, created_at FROM users WHERE email = ?')
     .get('aarav.kulkarni@demo.edu') as
@@ -208,6 +212,7 @@ apiRouter.post('/auth/demo-login', authLimiter, (_req, res) => {
   }
 
   const token = signSessionToken(user.id, user.email, user.role);
+  setSessionCookie(req, res, token);
   res.json({
     token,
     user: {
@@ -218,6 +223,11 @@ apiRouter.post('/auth/demo-login', authLimiter, (_req, res) => {
       createdAt: user.created_at,
     },
   });
+});
+
+apiRouter.post('/auth/logout', (req, res) => {
+  clearSessionCookie(req, res);
+  res.json({ ok: true });
 });
 
 apiRouter.post('/auth/request-reset', authLimiter, (req, res) => {
@@ -320,6 +330,7 @@ apiRouter.post('/admin/claim-or-verify', requireAuth, authLimiter, (req: Authent
 
   db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(req.authUser!.id);
   const token = signSessionToken(req.authUser!.id, req.authUser!.email, 'admin');
+  setSessionCookie(req, res, token);
   res.json({
     token,
     user: { ...req.authUser!, role: 'admin' },

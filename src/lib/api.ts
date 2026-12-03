@@ -16,12 +16,14 @@ export async function apiRequest<T>(
   if (!headers.has('Content-Type') && options.body) {
     headers.set('Content-Type', 'application/json');
   }
+  headers.set('X-Requested-With', 'CareerGuide');
   if (authToken) {
     headers.set('Authorization', `Bearer ${authToken}`);
   }
 
   const res = await fetch(url, {
     ...options,
+    credentials: 'include',
     headers,
   });
 

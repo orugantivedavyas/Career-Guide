@@ -27,5 +27,13 @@ Career Guide is a full-stack personal AI career companion built to help students
    npm start
    ```
 
+## Deploy to Vercel
+1. Push this repository to GitHub and import it in Vercel.
+2. In **Project Settings → Environment Variables**, add:
+   - `GEMINI_API_KEY` — your Gemini API key for server-side AI features.
+   - `SESSION_SECRET` — a random 16+ character secret so signed login cookies stay valid across serverless invocations.
+3. Vercel reads `vercel.json`, `api/index.ts`, and `engines.node` (`22.x`) automatically.
+   > **Note:** On Vercel serverless functions, SQLite runs inside `/tmp/career-guide-data`, so newly registered data resets on cold starts/redeployments. For persistent multi-user database storage, host `npm start` on a persistent Node.js server with disk storage.
+
 ## Demo Student Account
 Click **Explore Demo Student (Aarav)** on the landing or login page to sign in as a seeded 2nd-year B.Tech CSE student (`aarav.kulkarni@demo.edu`) knowing Java Basics, SQL Basics, and Beginner Python with 45 mins/day.

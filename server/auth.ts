@@ -4,6 +4,7 @@ import { db } from './db.ts';
 import type { UserRole } from '../src/types.ts';
 
 const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+export const SESSION_COOKIE_NAME = 'cg_session';
 
 function getSessionSecret(): string {
   return process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
@@ -79,6 +80,69 @@ export function verifySessionToken(token: string): SessionPayload | null {
   }
 }
 
+function isHttpsRequest(req: Request): boolean {
+  return req.secure || req.headers['x-forwarded-proto'] === 'https';
+}
+
+export function setSessionCookie(req: Request, res: Response, token: string): void {
+  const isHttps = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'Path=/',
+    `Max-Age=${7 * 24 * 60 * 60}`,
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) {
+    parts.push('Secure', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+export function clearSessionCookie(req: Request, res: Response): void {
+  const isHttps = isHttpsRequest(req);
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'HttpOnly',
+    'Path=/',
+    'Max-Age=0',
+    isHttps ? 'SameSite=None' : 'SameSite=Lax',
+  ];
+  if (isHttps) {
+    parts.push('Secure', 'Partitioned');
+  }
+  res.setHeader('Set-Cookie', parts.join('; '));
+}
+
+function parseCookieToken(req: Request): string | null {
+  const raw = req.headers.cookie;
+  if (!raw) return null;
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx === -1) continue;
+    const key = part.slice(0, idx).trim();
+    if (key === SESSION_COOKIE_NAME) {
+      return decodeURIComponent(part.slice(idx + 1).trim());
+    }
+  }
+  return null;
+}
+
+function verifySameOriginOrCustomHeader(req: Request): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method.toUpperCase())) return true;
+  if (req.headers['x-requested-with'] === 'CareerGuide') return true;
+  const origin = req.headers.origin;
+  const host = (req.headers['x-forwarded-host'] as string | undefined) || req.headers.host;
+  if (origin && host) {
+    try {
+      return new URL(origin).host === host;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
 export interface AuthenticatedRequest extends Request {
   authUser?: {
     id: number;
@@ -90,11 +154,26 @@ export interface AuthenticatedRequest extends Request {
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+  let token: string | null = null;
+  let usedCookie = false;
+
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.slice('Bearer '.length).trim();
+  } else {
+    token = parseCookieToken(req);
+    usedCookie = Boolean(token);
+  }
+
+  if (!token) {
     res.status(401).json({ error: 'Authentication required. Please sign in.' });
     return;
   }
-  const token = authHeader.slice('Bearer '.length).trim();
+
+  if (usedCookie && !verifySameOriginOrCustomHeader(req)) {
+    res.status(403).json({ error: 'Cross-origin state mutation rejected.' });
+    return;
+  }
+
   const payload = verifySessionToken(token);
   if (!payload) {
     res.status(401).json({ error: 'Your session is invalid or expired. Please sign in again.' });
