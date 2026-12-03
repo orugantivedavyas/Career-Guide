@@ -8,7 +8,7 @@ import type {
   StudentSkill,
   TaskStatus,
 } from '../types';
-import { apiRequest } from '../lib/api';
+import { apiRequest, safeExternalHref } from '../lib/api';
 
 interface RoadmapPageProps {
   profile: StudentProfile | null;
@@ -26,6 +26,7 @@ export function RoadmapPage({ profile, roadmap, onRoadmapUpdated }: RoadmapPageP
   const [evidenceDraft, setEvidenceDraft] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
   const [error, setError] = useState('');
+  const [savingNotes, setSavingNotes] = useState(false);
 
   const tasks = roadmap?.tasks || [];
   const completedCount = tasks.filter((t) => t.status === 'completed').length;
@@ -83,6 +84,7 @@ export function RoadmapPage({ profile, roadmap, onRoadmapUpdated }: RoadmapPageP
 
   async function handleSaveNotes(task: RoadmapTask) {
     setError('');
+    setSavingNotes(true);
     try {
       const res = await apiRequest<{ roadmap: Roadmap }>(`/api/roadmap/tasks/${task.id}`, {
         method: 'PATCH',
@@ -96,6 +98,8 @@ export function RoadmapPage({ profile, roadmap, onRoadmapUpdated }: RoadmapPageP
       setExpandedTaskId(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save task notes.');
+    } finally {
+      setSavingNotes(false);
     }
   }
 
@@ -111,13 +115,14 @@ export function RoadmapPage({ profile, roadmap, onRoadmapUpdated }: RoadmapPageP
           </p>
         </div>
 
-        <form onSubmit={handleGenerateRoadmap} className="flex flex-wrap items-center gap-2">
+        <form onSubmit={handleGenerateRoadmap} className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
           <input
             type="text"
+            aria-label="Target career goal"
             value={goalInput}
             onChange={(e) => setGoalInput(e.target.value)}
             placeholder="Target role (e.g. Java Software Developer)"
-            className="px-3.5 py-2 rounded-lg border border-[#C4C6CF] bg-white text-sm min-w-[240px]"
+            className="px-3.5 py-2 rounded-lg border border-[#C4C6CF] bg-white text-sm w-full sm:w-64"
           />
           <button
             type="submit"
@@ -208,22 +213,25 @@ export function RoadmapPage({ profile, roadmap, onRoadmapUpdated }: RoadmapPageP
                               <p className="text-xs text-[#565F6E] mt-1">
                                 <strong>Completion criteria:</strong> {task.completionCriteria}
                               </p>
-                              {task.resourceTitle && (
-                                <p className="text-xs text-[#0369A1] mt-1 flex items-center gap-1.5">
-                                  <span>Resource: {task.resourceTitle}</span>
-                                  {task.resourceUrl && (
-                                    <a
-                                      href={task.resourceUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className="inline-flex items-center gap-0.5 underline"
-                                    >
-                                      <span>Open</span>
-                                      <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                                    </a>
-                                  )}
-                                </p>
-                              )}
+                              {task.resourceTitle && (() => {
+                                const safeResUrl = safeExternalHref(task.resourceUrl);
+                                return (
+                                  <p className="text-xs text-[#0369A1] mt-1 flex items-center gap-1.5">
+                                    <span>Resource: {task.resourceTitle}</span>
+                                    {safeResUrl && (
+                                      <a
+                                        href={safeResUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="inline-flex items-center gap-0.5 underline"
+                                      >
+                                        <span>Open</span>
+                                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                                      </a>
+                                    )}
+                                  </p>
+                                );
+                              })()}
                             </div>
 
                             <div className="flex items-center gap-2 shrink-0">
@@ -288,10 +296,11 @@ export function RoadmapPage({ profile, roadmap, onRoadmapUpdated }: RoadmapPageP
                               </label>
                               <button
                                 type="button"
+                                disabled={savingNotes}
                                 onClick={() => handleSaveNotes(task)}
-                                className="self-start px-3.5 py-1.5 rounded-lg bg-[#0F294A] text-white text-xs font-medium cursor-pointer"
+                                className="self-start px-3.5 py-1.5 rounded-lg bg-[#0F294A] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
                               >
-                                Save Task Notes
+                                {savingNotes ? 'Saving...' : 'Save Task Notes'}
                               </button>
                             </div>
                           )}
@@ -323,6 +332,7 @@ interface SkillGapProps {
 
 export function SkillGapPage({ profile, skills, onSkillsUpdated }: SkillGapProps) {
   const [analyzing, setAnalyzing] = useState(false);
+  const [addingSkill, setAddingSkill] = useState(false);
   const [newSkill, setNewSkill] = useState('');
   const [newCategory, setNewCategory] = useState('Technical');
   const [error, setError] = useState('');
@@ -347,6 +357,7 @@ export function SkillGapPage({ profile, skills, onSkillsUpdated }: SkillGapProps
     e.preventDefault();
     if (!newSkill.trim()) return;
     setError('');
+    setAddingSkill(true);
     try {
       await apiRequest('/api/skills', {
         method: 'POST',
@@ -361,6 +372,8 @@ export function SkillGapPage({ profile, skills, onSkillsUpdated }: SkillGapProps
       await onSkillsUpdated();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not add skill.');
+    } finally {
+      setAddingSkill(false);
     }
   }
 
@@ -409,12 +422,14 @@ export function SkillGapPage({ profile, skills, onSkillsUpdated }: SkillGapProps
       >
         <input
           type="text"
+          aria-label="New skill name"
           value={newSkill}
           onChange={(e) => setNewSkill(e.target.value)}
           placeholder="Add a skill (e.g. JDBC, REST APIs, Excel Pivot Tables)"
-          className="flex-1 min-w-[220px] px-3.5 py-2 rounded-lg border border-[#C4C6CF] text-sm"
+          className="w-full sm:flex-1 sm:min-w-[220px] px-3.5 py-2 rounded-lg border border-[#C4C6CF] text-sm"
         />
         <select
+          aria-label="Skill category"
           value={newCategory}
           onChange={(e) => setNewCategory(e.target.value)}
           className="px-3 py-2 rounded-lg border border-[#C4C6CF] bg-white text-sm"
@@ -426,10 +441,11 @@ export function SkillGapPage({ profile, skills, onSkillsUpdated }: SkillGapProps
         </select>
         <button
           type="submit"
-          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer"
+          disabled={addingSkill}
+          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
         >
           <Plus className="w-4 h-4" aria-hidden="true" />
-          <span>Add Skill</span>
+          <span>{addingSkill ? 'Adding...' : 'Add Skill'}</span>
         </button>
       </form>
 
@@ -477,6 +493,7 @@ export function SkillGapPage({ profile, skills, onSkillsUpdated }: SkillGapProps
                   <td className="p-4">
                     <input
                       type="url"
+                      aria-label={`Evidence URL for ${sk.skillName}`}
                       defaultValue={sk.evidenceUrl}
                       placeholder="Paste repo or demo URL"
                       onBlur={(e) => {

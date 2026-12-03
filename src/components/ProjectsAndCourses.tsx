@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ExternalLink, Bookmark, CheckCircle2, Flag } from 'lucide-react';
 import type { LearningResource, ProjectItem, StudentProfile } from '../types';
-import { apiRequest } from '../lib/api';
+import { apiRequest, safeExternalHref } from '../lib/api';
 
 interface ProjectsPageProps {
   profile: StudentProfile | null;
@@ -15,6 +15,7 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
   const [selectedProject, setSelectedProject] = useState<ProjectItem | null>(null);
   const [repoDraft, setRepoDraft] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const filtered = projects.filter((p) => {
     const matchDiff = difficultyFilter === 'All' || p.difficulty === difficultyFilter;
@@ -33,12 +34,15 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
     repoUrl: string
   ) {
     setSaving(true);
+    setError('');
     try {
       await apiRequest(`/api/projects/${project.id}/track`, {
         method: 'POST',
         body: JSON.stringify({ status, completedMilestones, repoUrl, notes: project.notes || '' }),
       });
       await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update project progress.');
     } finally {
       setSaving(false);
     }
@@ -64,6 +68,12 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
         </div>
       </header>
 
+      {error && (
+        <div role="alert" className="p-3.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
+          {error}
+        </div>
+      )}
+
       {/* Filters */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-1 p-1 bg-[#EFEDF1] rounded-lg">
@@ -84,6 +94,7 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
         </div>
         <input
           type="search"
+          aria-label="Search projects by technology or title"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by technology or title..."
@@ -226,6 +237,8 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
               </label>
               <div className="flex flex-wrap items-center gap-2">
                 <select
+                  aria-label={`Project status for ${activeProject.title}`}
+                  disabled={saving}
                   value={activeProject.studentStatus || 'in_progress'}
                   onChange={(e) =>
                     updateTracking(
@@ -243,6 +256,7 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
                 </select>
                 <button
                   type="button"
+                  disabled={saving}
                   onClick={() =>
                     updateTracking(
                       activeProject,
@@ -251,9 +265,9 @@ export function ProjectsPage({ profile, projects, onRefresh }: ProjectsPageProps
                       repoDraft
                     )
                   }
-                  className="px-3.5 py-1.5 rounded-lg bg-[#0369A1] text-white text-xs font-medium cursor-pointer"
+                  className="px-3.5 py-1.5 rounded-lg bg-[#0369A1] text-white text-xs font-medium cursor-pointer disabled:opacity-60"
                 >
-                  Save Repo &amp; Progress
+                  {saving ? 'Saving...' : 'Save Repo & Progress'}
                 </button>
               </div>
             </div>
@@ -274,6 +288,8 @@ export function CoursesPage({ resources, onRefresh }: CoursesPageProps) {
   const [certOnly, setCertOnly] = useState(false);
   const [search, setSearch] = useState('');
   const [reportNotice, setReportNotice] = useState('');
+  const [error, setError] = useState('');
+  const [busyId, setBusyId] = useState<number | null>(null);
 
   const filtered = resources.filter((r) => {
     if (freeOnly && !r.isFreeContent) return false;
@@ -290,31 +306,55 @@ export function CoursesPage({ resources, onRefresh }: CoursesPageProps) {
   });
 
   async function toggleSave(r: LearningResource) {
-    await apiRequest(`/api/resources/${r.id}/save`, {
-      method: 'POST',
-      body: JSON.stringify({ saved: !r.isSaved, completed: r.isCompleted }),
-    });
-    await onRefresh();
+    setBusyId(r.id);
+    setError('');
+    try {
+      await apiRequest(`/api/resources/${r.id}/save`, {
+        method: 'POST',
+        body: JSON.stringify({ saved: !r.isSaved, completed: r.isCompleted }),
+      });
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update saved resource.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function toggleComplete(r: LearningResource) {
-    await apiRequest(`/api/resources/${r.id}/save`, {
-      method: 'POST',
-      body: JSON.stringify({ saved: true, completed: !r.isCompleted }),
-    });
-    await onRefresh();
+    setBusyId(r.id);
+    setError('');
+    try {
+      await apiRequest(`/api/resources/${r.id}/save`, {
+        method: 'POST',
+        body: JSON.stringify({ saved: true, completed: !r.isCompleted }),
+      });
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not mark course complete.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function reportItem(r: LearningResource) {
-    await apiRequest('/api/reports', {
-      method: 'POST',
-      body: JSON.stringify({
-        itemType: 'resource',
-        itemId: r.id,
-        reason: `Flagged for pricing/link review on "${r.title}"`,
-      }),
-    });
-    setReportNotice(`Reported "${r.title}" for admin verification.`);
+    setBusyId(r.id);
+    setError('');
+    try {
+      await apiRequest('/api/reports', {
+        method: 'POST',
+        body: JSON.stringify({
+          itemType: 'resource',
+          itemId: r.id,
+          reason: `Flagged for pricing/link review on "${r.title}"`,
+        }),
+      });
+      setReportNotice(`Reported "${r.title}" for admin verification.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not submit report.');
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
@@ -326,6 +366,11 @@ export function CoursesPage({ resources, onRefresh }: CoursesPageProps) {
         </p>
       </header>
 
+      {error && (
+        <div role="alert" className="p-3.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
+          {error}
+        </div>
+      )}
       {reportNotice && (
         <div className="p-3 rounded-lg bg-[#E0F2FE] text-[#0C4A6E] text-xs">{reportNotice}</div>
       )}
@@ -354,6 +399,7 @@ export function CoursesPage({ resources, onRefresh }: CoursesPageProps) {
 
         <input
           type="search"
+          aria-label="Search courses or skills"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search courses or skills..."
@@ -361,86 +407,103 @@ export function CoursesPage({ resources, onRefresh }: CoursesPageProps) {
         />
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filtered.map((r) => (
-          <article
-            key={r.id}
-            className="bg-white border border-[#C4C6CF] rounded-xl p-5 flex flex-col justify-between gap-4"
-          >
-            <div className="flex flex-col gap-2">
-              <div className="flex items-center justify-between gap-2 text-xs text-[#44474E]">
-                <span>{r.provider} · {r.resourceType} · {r.level}</span>
-                <span className="font-mono">Checked {r.lastChecked}</span>
-              </div>
-              <h2 className="text-base font-bold text-[#0F294A]">{r.title}</h2>
-              <p className="text-xs text-[#44474E]">
-                <strong>Skills:</strong> {r.skillsCovered.join(', ')}
-              </p>
-              <div className="text-xs text-[#1B1B1E] space-y-1">
-                <p><strong>Duration:</strong> {r.durationText} · <strong>Language:</strong> {r.language}</p>
-                <p>
-                  <strong>Cost:</strong> {r.priceText} ·{' '}
-                  <strong>Certificate:</strong>{' '}
-                  {!r.hasCertificate
-                    ? 'Not offered'
-                    : r.certificateFree === true
-                      ? 'Available (Free)'
-                      : r.certificateFree === false
-                        ? 'Available (Paid)'
-                        : 'Check provider'}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E0E2EB]">
-              <div className="flex items-center gap-2">
-                <a
-                  href={r.officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0369A1] text-white text-xs font-medium hover:bg-[#0C4A6E]"
-                >
-                  <span>Official Link</span>
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
-                <button
-                  type="button"
-                  onClick={() => toggleSave(r)}
-                  className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
-                    r.isSaved
-                      ? 'bg-[#E0F2FE] border-[#0369A1] text-[#0C4A6E]'
-                      : 'border-[#C4C6CF] text-[#1B1B1E] hover:bg-[#F5F3F6]'
-                  }`}
-                >
-                  {r.isSaved ? 'Saved' : 'Save'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleComplete(r)}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer ${
-                    r.isCompleted
-                      ? 'bg-[#D1FAE5] border-[#047857] text-[#064E3B]'
-                      : 'border-[#C4C6CF] text-[#1B1B1E] hover:bg-[#F5F3F6]'
-                  }`}
-                >
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{r.isCompleted ? 'Completed' : 'Mark Done'}</span>
-                </button>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => reportItem(r)}
-                title="Report outdated info"
-                className="text-xs text-[#565F6E] hover:text-[#BA1A1A] inline-flex items-center gap-1 cursor-pointer"
+      {filtered.length === 0 ? (
+        <div className="bg-white border border-[#C4C6CF] rounded-xl p-8 text-center text-sm text-[#44474E]">
+          No courses match your current search or filters.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {filtered.map((r) => {
+            const safeUrl = safeExternalHref(r.officialUrl);
+            const busy = busyId === r.id;
+            return (
+              <article
+                key={r.id}
+                className="bg-white border border-[#C4C6CF] rounded-xl p-5 flex flex-col justify-between gap-4"
               >
-                <Flag className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>Report</span>
-              </button>
-            </div>
-          </article>
-        ))}
-      </div>
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2 text-xs text-[#44474E]">
+                    <span>{r.provider} · {r.resourceType} · {r.level}</span>
+                    <span className="font-mono">Checked {r.lastChecked}</span>
+                  </div>
+                  <h2 className="text-base font-bold text-[#0F294A]">{r.title}</h2>
+                  <p className="text-xs text-[#44474E]">
+                    <strong>Skills:</strong> {r.skillsCovered.join(', ')}
+                  </p>
+                  <div className="text-xs text-[#1B1B1E] space-y-1">
+                    <p><strong>Duration:</strong> {r.durationText} · <strong>Language:</strong> {r.language}</p>
+                    <p>
+                      <strong>Cost:</strong> {r.priceText} ·{' '}
+                      <strong>Certificate:</strong>{' '}
+                      {!r.hasCertificate
+                        ? 'Not offered'
+                        : r.certificateFree === true
+                          ? 'Available (Free)'
+                          : r.certificateFree === false
+                            ? 'Available (Paid)'
+                            : 'Check provider'}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[#E0E2EB]">
+                  <div className="flex items-center gap-2">
+                    {safeUrl ? (
+                      <a
+                        href={safeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[#0369A1] text-white text-xs font-medium hover:bg-[#0C4A6E]"
+                      >
+                        <span>Official Link</span>
+                        <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                      </a>
+                    ) : (
+                      <span className="text-xs text-[#565F6E]">Link unavailable</span>
+                    )}
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => toggleSave(r)}
+                      className={`px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-60 ${
+                        r.isSaved
+                          ? 'bg-[#E0F2FE] border-[#0369A1] text-[#0C4A6E]'
+                          : 'border-[#C4C6CF] text-[#1B1B1E] hover:bg-[#F5F3F6]'
+                      }`}
+                    >
+                      {r.isSaved ? 'Saved' : 'Save'}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => toggleComplete(r)}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-medium cursor-pointer disabled:opacity-60 ${
+                        r.isCompleted
+                          ? 'bg-[#D1FAE5] border-[#047857] text-[#064E3B]'
+                          : 'border-[#C4C6CF] text-[#1B1B1E] hover:bg-[#F5F3F6]'
+                      }`}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+                      <span>{r.isCompleted ? 'Completed' : 'Mark Done'}</span>
+                    </button>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => reportItem(r)}
+                    title="Report outdated info"
+                    className="text-xs text-[#565F6E] hover:text-[#BA1A1A] inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                  >
+                    <Flag className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Report</span>
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

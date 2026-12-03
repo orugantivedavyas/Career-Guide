@@ -34,6 +34,26 @@ function getAdminSecretHash(): string | null {
   return row?.value ?? null;
 }
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function validateOptionalHttpUrl(raw: unknown): { ok: true; value: string } | { ok: false; error: string } {
+  if (typeof raw !== 'string') return { ok: true, value: '' };
+  const trimmed = raw.trim();
+  if (!trimmed) return { ok: true, value: '' };
+  if (trimmed.length > 500) {
+    return { ok: false, error: 'URL must be 500 characters or fewer.' };
+  }
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return { ok: false, error: 'Only http:// and https:// URLs are allowed.' };
+    }
+    return { ok: true, value: parsed.toString() };
+  } catch {
+    return { ok: false, error: 'Please enter a valid http:// or https:// URL.' };
+  }
+}
+
 function getProfileRow(userId: number) {
   const row = db
     .prepare('SELECT * FROM student_profiles WHERE user_id = ?')
@@ -120,7 +140,7 @@ apiRouter.post('/auth/register', authLimiter, (req, res) => {
   const cleanName = typeof fullName === 'string' ? fullName.trim() : '';
   const rawPass = typeof password === 'string' ? password : '';
 
-  if (!cleanEmail || !cleanEmail.includes('@') || cleanEmail.length > 160) {
+  if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail) || cleanEmail.length > 160) {
     res.status(400).json({ error: 'Please enter a valid email address.' });
     return;
   }
@@ -232,17 +252,32 @@ apiRouter.post('/auth/logout', (req, res) => {
 
 apiRouter.post('/auth/request-reset', authLimiter, (req, res) => {
   const cleanEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-  if (!cleanEmail) {
-    res.status(400).json({ error: 'Please provide your account email.' });
+  if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+    res.status(400).json({ error: 'Please enter a valid email address.' });
     return;
   }
-  const user = db.prepare('SELECT id FROM users WHERE email = ?').get(cleanEmail) as { id: number } | undefined;
+  const user = db.prepare('SELECT id, role FROM users WHERE email = ?').get(cleanEmail) as
+    | { id: number; role: 'student' | 'admin' }
+    | undefined;
   if (!user) {
     res.json({
-      message: 'If an account matches this email, a reset token has been generated.',
+      message: 'If an account matches this email, password reset instructions have been processed.',
     });
     return;
   }
+  const allowLocalPreviewCode =
+    process.env.NODE_ENV !== 'production' &&
+    !process.env.VERCEL &&
+    user.role !== 'admin';
+
+  if (!allowLocalPreviewCode) {
+    res.json({
+      message:
+        'Password reset emails require an email delivery service in production. If you are testing with the demo account, use the Demo Student sign-in button.',
+    });
+    return;
+  }
+
   const resetToken = crypto.randomBytes(12).toString('hex');
   const expiresAt = new Date(Date.now() + 30 * 60 * 1000).toISOString();
   db.prepare('INSERT INTO password_resets (user_id, token, expires_at) VALUES (?, ?, ?)').run(
@@ -251,7 +286,7 @@ apiRouter.post('/auth/request-reset', authLimiter, (req, res) => {
     expiresAt
   );
   res.json({
-    message: 'Reset code generated (valid 30 minutes). In local/preview mode without SMTP, enter this code below.',
+    message: 'Reset code generated (valid 30 minutes) for local development testing.',
     previewResetCode: resetToken,
   });
 });
@@ -383,8 +418,8 @@ apiRouter.put('/profile', requireAuth, (req: AuthenticatedRequest, res) => {
       monthly_budget_inr = excluded.monthly_budget_inr,
       study_mode = excluded.study_mode,
       event_location_pref = excluded.event_location_pref,
-      profile_summary = COALESCE(NULLIF(excluded.profile_summary, ''), student_profiles.profile_summary),
-      unknowns_json = CASE WHEN excluded.unknowns_json = '[]' THEN student_profiles.unknowns_json ELSE excluded.unknowns_json END,
+      profile_summary = student_profiles.profile_summary,
+      unknowns_json = student_profiles.unknowns_json,
       onboarding_completed = excluded.onboarding_completed,
       updated_at = datetime('now')
   `).run(
@@ -412,8 +447,8 @@ apiRouter.put('/profile', requireAuth, (req: AuthenticatedRequest, res) => {
     budget,
     String(p.studyMode || 'online'),
     String(p.eventLocationPref || ''),
-    String(p.profileSummary || ''),
-    JSON.stringify(Array.isArray(p.unknowns) ? p.unknowns : []),
+    '',
+    '[]',
     p.onboardingCompleted ? 1 : 0
   );
 
@@ -715,7 +750,15 @@ apiRouter.patch('/roadmap/tasks/:taskId', requireAuth, (req: AuthenticatedReques
   const allowedStatuses: TaskStatus[] = ['not_started', 'in_progress', 'blocked', 'completed'];
   const nextStatus = allowedStatuses.includes(status) ? status : (existing.status as TaskStatus);
   const nextNotes = typeof notes === 'string' ? notes : String(existing.notes || '');
-  const nextEvidence = typeof evidenceLink === 'string' ? evidenceLink.trim() : String(existing.evidence_link || '');
+  let nextEvidence = String(existing.evidence_link || '');
+  if (evidenceLink !== undefined) {
+    const urlCheck = validateOptionalHttpUrl(evidenceLink);
+    if (!urlCheck.ok) {
+      res.status(400).json({ error: urlCheck.error });
+      return;
+    }
+    nextEvidence = urlCheck.value;
+  }
 
   db.prepare(
     "UPDATE roadmap_tasks SET status = ?, notes = ?, evidence_link = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?"
@@ -779,6 +822,11 @@ apiRouter.post('/skills', requireAuth, (req: AuthenticatedRequest, res) => {
   }
   const allowed: SkillStatus[] = ['not_started', 'learning', 'practised', 'demonstrated'];
   const validStatus: SkillStatus = allowed.includes(status) ? status : 'learning';
+  const urlCheck = validateOptionalHttpUrl(evidenceUrl);
+  if (urlCheck.ok === false) {
+    res.status(400).json({ error: urlCheck.error });
+    return;
+  }
   db.prepare(`
     INSERT INTO student_skills (user_id, skill_name, category, status, evidence_url, why_it_matters, target_role, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, datetime('now'))
@@ -792,7 +840,7 @@ apiRouter.post('/skills', requireAuth, (req: AuthenticatedRequest, res) => {
     cleanName,
     String(category || 'Technical'),
     validStatus,
-    String(evidenceUrl || ''),
+    urlCheck.value,
     String(whyItMatters || ''),
     String(targetRole || '')
   );
@@ -812,7 +860,15 @@ apiRouter.patch('/skills/:id', requireAuth, (req: AuthenticatedRequest, res) => 
   }
   const allowed: SkillStatus[] = ['not_started', 'learning', 'practised', 'demonstrated'];
   const nextStatus = allowed.includes(status) ? status : (existing.status as SkillStatus);
-  const nextEvidence = typeof evidenceUrl === 'string' ? evidenceUrl.trim() : String(existing.evidence_url || '');
+  let nextEvidence = String(existing.evidence_url || '');
+  if (evidenceUrl !== undefined) {
+    const urlCheck = validateOptionalHttpUrl(evidenceUrl);
+    if (!urlCheck.ok) {
+      res.status(400).json({ error: urlCheck.error });
+      return;
+    }
+    nextEvidence = urlCheck.value;
+  }
   db.prepare("UPDATE student_skills SET status = ?, evidence_url = ?, updated_at = datetime('now') WHERE id = ? AND user_id = ?")
     .run(nextStatus, nextEvidence, id, userId);
   res.json({ ok: true });
@@ -933,6 +989,12 @@ apiRouter.post('/projects/:projectId/track', requireAuth, (req: AuthenticatedReq
     Array.isArray(completedMilestones) ? completedMilestones.map(Number) : []
   );
 
+  const repoCheck = validateOptionalHttpUrl(repoUrl);
+  if (repoCheck.ok === false) {
+    res.status(400).json({ error: repoCheck.error });
+    return;
+  }
+
   db.prepare(`
     INSERT INTO student_projects (user_id, project_id, status, completed_milestones_json, repo_url, notes, updated_at)
     VALUES (?, ?, ?, ?, ?, ?, datetime('now'))
@@ -942,7 +1004,7 @@ apiRouter.post('/projects/:projectId/track', requireAuth, (req: AuthenticatedReq
       repo_url = excluded.repo_url,
       notes = excluded.notes,
       updated_at = datetime('now')
-  `).run(userId, projectId, nextStatus, milestonesJson, String(repoUrl || ''), String(notes || ''));
+  `).run(userId, projectId, nextStatus, milestonesJson, repoCheck.value, String(notes || ''));
 
   res.json({ ok: true });
 });
@@ -1490,6 +1552,11 @@ apiRouter.post('/admin/resources', requireAdmin, (req: AuthenticatedRequest, res
     res.status(400).json({ error: 'Title, provider, and official URL are required.' });
     return;
   }
+  const urlCheck = validateOptionalHttpUrl(officialUrl);
+  if (urlCheck.ok === false || !urlCheck.value) {
+    res.status(400).json({ error: urlCheck.ok === false ? urlCheck.error : 'Official URL must be a valid http:// or https:// URL.' });
+    return;
+  }
   const ins = db.prepare(`
     INSERT INTO learning_resources (
       title, provider, resource_type, skills_covered_json, level, duration_text,
@@ -1503,7 +1570,7 @@ apiRouter.post('/admin/resources', requireAdmin, (req: AuthenticatedRequest, res
     String(level || 'Beginner'),
     String(priceText || 'See official page'),
     String(priceText || '').toLowerCase().includes('free') ? 1 : 0,
-    String(officialUrl),
+    urlCheck.value,
     String(targetCareer || 'General')
   );
   db.prepare('INSERT INTO admin_audit_logs (admin_user_id, action, target_type, target_id, details) VALUES (?, ?, ?, ?, ?)')

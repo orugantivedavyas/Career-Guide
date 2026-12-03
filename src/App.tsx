@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   CareerDirection,
   HackathonItem,
@@ -15,7 +15,7 @@ import type {
   StudyLog,
   User,
 } from './types';
-import { apiRequest, setAuthToken } from './lib/api';
+import { apiRequest, setAuthToken, setUnauthorizedHandler } from './lib/api';
 import { LandingPage } from './components/LandingPage';
 import { AuthPages } from './components/AuthPages';
 import { AppShell } from './components/AppShell';
@@ -41,12 +41,70 @@ import {
   SettingsPrivacyPage,
 } from './components/MentorAndAccountPages';
 
+const PROTECTED_PAGES: PageId[] = [
+  'dashboard',
+  'onboarding',
+  'profile',
+  'discover',
+  'compare',
+  'streams',
+  'roadmap',
+  'skills',
+  'projects',
+  'courses',
+  'hackathons',
+  'internships',
+  'saved',
+  'applications',
+  'mentor',
+  'notifications',
+  'settings',
+  'admin',
+];
+
+const PUBLIC_PAGES: PageId[] = ['landing', 'login', 'signup'];
+
+function pageToPath(page: PageId, editOnboarding = false): string {
+  if (page === 'landing') return '/';
+  if (page === 'onboarding' && editOnboarding) return '/onboarding?edit=1';
+  return `/${page}`;
+}
+
+function parseLocation(): { page: PageId; editOnboarding: boolean; redirectTarget: PageId | null } {
+  if (typeof window === 'undefined') {
+    return { page: 'landing', editOnboarding: false, redirectTarget: null };
+  }
+  const cleanPath = window.location.pathname.replace(/\/+$/, '') || '/';
+  const params = new URLSearchParams(window.location.search);
+  const editOnboarding = params.get('edit') === '1';
+
+  const redirectRaw = params.get('redirect')?.replace(/^\/+/, '') as PageId | undefined;
+  const redirectTarget =
+    redirectRaw && PROTECTED_PAGES.includes(redirectRaw) ? redirectRaw : null;
+
+  if (cleanPath === '/') return { page: 'landing', editOnboarding: false, redirectTarget };
+  const slug = cleanPath.slice(1) as PageId;
+  if (PUBLIC_PAGES.includes(slug) || PROTECTED_PAGES.includes(slug)) {
+    return { page: slug, editOnboarding, redirectTarget };
+  }
+  return { page: 'landing', editOnboarding: false, redirectTarget };
+}
+
 export default function App() {
+  const initialRoute = parseLocation();
   const [user, setUser] = useState<User | null>(null);
   const [checkingSession, setCheckingSession] = useState(true);
-  const [activePage, setActivePage] = useState<PageId>('landing');
+  const [activePage, setActivePage] = useState<PageId>(initialRoute.page);
+  const [editOnboardingMode, setEditOnboardingMode] = useState(initialRoute.editOnboarding);
+  const pendingRedirectRef = useRef<PageId | null>(
+    PROTECTED_PAGES.includes(initialRoute.page)
+      ? initialRoute.page
+      : initialRoute.redirectTarget
+  );
+
   const [demoLoading, setDemoLoading] = useState(false);
   const [demoError, setDemoError] = useState('');
+  const [sessionNotice, setSessionNotice] = useState('');
 
   const [profile, setProfile] = useState<StudentProfile | null>(null);
   const [directions, setDirections] = useState<CareerDirection[]>([]);
@@ -64,21 +122,124 @@ export default function App() {
   const [completedCoursesCount, setCompletedCoursesCount] = useState(0);
   const [loadingWorkspace, setLoadingWorkspace] = useState(false);
 
+  const navigate = useCallback(
+    (nextPage: PageId, options?: { replace?: boolean; editOnboarding?: boolean }) => {
+      const editMode = Boolean(options?.editOnboarding);
+      const targetUrl = pageToPath(nextPage, editMode);
+      if (typeof window !== 'undefined') {
+        const currentUrl = `${window.location.pathname}${window.location.search}`;
+        if (currentUrl !== targetUrl) {
+          if (options?.replace) {
+            window.history.replaceState(null, '', targetUrl);
+          } else {
+            window.history.pushState(null, '', targetUrl);
+          }
+        }
+      }
+      setEditOnboardingMode(editMode);
+      setActivePage(nextPage);
+    },
+    []
+  );
+
+  const clearWorkspaceState = useCallback(() => {
+    setProfile(null);
+    setDirections([]);
+    setRoadmap(null);
+    setSkills([]);
+    setProjects([]);
+    setResources([]);
+    setHackathons([]);
+    setOpportunities([]);
+    setNotifications([]);
+    setNotifPrefs(null);
+    setStudyLogs([]);
+  }, []);
+
+  useEffect(() => {
+    setUnauthorizedHandler((msg) => {
+      const current = parseLocation().page;
+      if (PROTECTED_PAGES.includes(current)) {
+        pendingRedirectRef.current = current;
+      }
+      setUser(null);
+      clearWorkspaceState();
+      setSessionNotice(msg);
+      if (typeof window !== 'undefined') {
+        const loginUrl = pendingRedirectRef.current
+          ? `/login?redirect=${encodeURIComponent('/' + pendingRedirectRef.current)}`
+          : '/login';
+        window.history.replaceState(null, '', loginUrl);
+      }
+      setActivePage('login');
+    });
+    return () => setUnauthorizedHandler(null);
+  }, [clearWorkspaceState]);
+
   useEffect(() => {
     apiRequest<{ user: User }>('/api/auth/me')
       .then((res) => {
         if (res.user) {
           setUser(res.user);
-          setActivePage('dashboard');
+          const target =
+            pendingRedirectRef.current ||
+            (PROTECTED_PAGES.includes(initialRoute.page) ? initialRoute.page : 'dashboard');
+          pendingRedirectRef.current = null;
+          navigate(target, { replace: true, editOnboarding: initialRoute.editOnboarding });
         }
       })
       .catch(() => {
-        // Not signed in
+        if (PROTECTED_PAGES.includes(initialRoute.page)) {
+          pendingRedirectRef.current = initialRoute.page;
+          if (typeof window !== 'undefined') {
+            window.history.replaceState(
+              null,
+              '',
+              `/login?redirect=${encodeURIComponent('/' + initialRoute.page)}`
+            );
+          }
+          setActivePage('login');
+        }
       })
       .finally(() => {
         setCheckingSession(false);
       });
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Handle browser back / forward navigation while enforcing route protection
+  useEffect(() => {
+    function handlePopState() {
+      const loc = parseLocation();
+      if (!user) {
+        if (PROTECTED_PAGES.includes(loc.page)) {
+          pendingRedirectRef.current = loc.page;
+          window.history.replaceState(
+            null,
+            '',
+            `/login?redirect=${encodeURIComponent('/' + loc.page)}`
+          );
+          setActivePage('login');
+          return;
+        }
+        setActivePage(loc.page);
+        return;
+      }
+
+      if (PUBLIC_PAGES.includes(loc.page)) {
+        navigate('dashboard', { replace: true });
+        return;
+      }
+      if (loc.page === 'onboarding' && profile?.onboardingCompleted && !loc.editOnboarding) {
+        navigate('dashboard', { replace: true });
+        return;
+      }
+      setEditOnboardingMode(loc.editOnboarding);
+      setActivePage(loc.page);
+    }
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [user, profile?.onboardingCompleted, navigate]);
 
   const loadWorkspaceData = useCallback(async () => {
     setLoadingWorkspace(true);
@@ -128,7 +289,7 @@ export default function App() {
       setNotifications(notifRes.notifications);
       setNotifPrefs(notifRes.preferences);
     } catch {
-      // Errors handled at view level
+      // Errors handled via unauthorized handler or view level
     } finally {
       setLoadingWorkspace(false);
     }
@@ -140,22 +301,71 @@ export default function App() {
     }
   }, [user, loadWorkspaceData]);
 
+  // Enforce onboarding routing rules once profile loads
+  useEffect(() => {
+    if (!user || !profile) return;
+    if (profile.onboardingCompleted && activePage === 'onboarding' && !editOnboardingMode) {
+      navigate('dashboard', { replace: true });
+    }
+  }, [user, profile, activePage, editOnboardingMode, navigate]);
+
+  function handleNavigate(page: PageId) {
+    if (!user) {
+      if (PROTECTED_PAGES.includes(page)) {
+        pendingRedirectRef.current = page;
+        if (typeof window !== 'undefined') {
+          window.history.pushState(null, '', `/login?redirect=${encodeURIComponent('/' + page)}`);
+        }
+        setActivePage('login');
+        return;
+      }
+      navigate(page);
+      return;
+    }
+
+    if (PUBLIC_PAGES.includes(page)) {
+      navigate('dashboard');
+      return;
+    }
+
+    if (page === 'onboarding') {
+      navigate('onboarding', { editOnboarding: Boolean(profile?.onboardingCompleted) });
+      return;
+    }
+
+    navigate(page);
+  }
+
   async function handleAuthSuccess(loggedUser: User, isNewRegistration = false) {
     setDemoError('');
+    setSessionNotice('');
     setUser(loggedUser);
-    setActivePage(isNewRegistration ? 'onboarding' : 'dashboard');
+    const redirectTarget = pendingRedirectRef.current;
+    pendingRedirectRef.current = null;
+    if (isNewRegistration) {
+      navigate('onboarding', { replace: true });
+    } else if (redirectTarget && redirectTarget !== 'onboarding') {
+      navigate(redirectTarget, { replace: true });
+    } else {
+      navigate('dashboard', { replace: true });
+    }
   }
 
   async function handleDemoSignIn() {
     setDemoLoading(true);
     setDemoError('');
+    setSessionNotice('');
     try {
       const res = await apiRequest<{ token: string; user: User }>('/api/auth/demo-login', {
         method: 'POST',
       });
       setAuthToken(res.token);
       setUser(res.user);
-      setActivePage('dashboard');
+      const redirectTarget = pendingRedirectRef.current;
+      pendingRedirectRef.current = null;
+      navigate(redirectTarget && redirectTarget !== 'onboarding' ? redirectTarget : 'dashboard', {
+        replace: true,
+      });
     } catch (err) {
       setDemoError(err instanceof Error ? err.message : 'Demo sign-in failed. Please try again.');
     } finally {
@@ -169,11 +379,12 @@ export default function App() {
     } catch {
       // Ignore network errors during logout
     }
+    pendingRedirectRef.current = null;
     setAuthToken(null);
     setUser(null);
-    setProfile(null);
-    setRoadmap(null);
-    setActivePage('landing');
+    clearWorkspaceState();
+    setSessionNotice('');
+    navigate('login', { replace: true });
   }
 
   async function handleDashboardTaskToggle(task: RoadmapTask) {
@@ -209,17 +420,18 @@ export default function App() {
       return (
         <AuthPages
           mode={activePage}
-          onNavigate={setActivePage}
+          onNavigate={handleNavigate}
           onAuthSuccess={handleAuthSuccess}
           onDemoSignIn={handleDemoSignIn}
           demoLoading={demoLoading}
           demoError={demoError}
+          sessionNotice={sessionNotice}
         />
       );
     }
     return (
       <LandingPage
-        onNavigate={setActivePage}
+        onNavigate={handleNavigate}
         onDemoSignIn={handleDemoSignIn}
         demoLoading={demoLoading}
         demoError={demoError}
@@ -235,7 +447,7 @@ export default function App() {
       profile={profile}
       activePage={activePage}
       unreadNotifications={unreadCount}
-      onNavigate={setActivePage}
+      onNavigate={handleNavigate}
       onLogout={handleLogout}
     >
       {loadingWorkspace && !profile ? (
@@ -255,7 +467,7 @@ export default function App() {
               studyLogs={studyLogs}
               hackathons={hackathons}
               opportunities={opportunities}
-              onNavigate={setActivePage}
+              onNavigate={handleNavigate}
               onTaskToggle={handleDashboardTaskToggle}
               onAdjustSchedule={handleAdjustSchedule}
             />
@@ -263,17 +475,19 @@ export default function App() {
 
           {activePage === 'onboarding' && (
             <OnboardingWizard
+              userId={user.id}
               initialProfile={profile}
               onProfileSaved={(updated) => setProfile(updated)}
-              onNavigate={setActivePage}
+              onNavigate={handleNavigate}
             />
           )}
 
           {activePage === 'profile' && (
             <StudentProfilePage
+              user={user}
               profile={profile}
               onProfileUpdated={(updated) => setProfile(updated)}
-              onNavigate={setActivePage}
+              onNavigate={handleNavigate}
             />
           )}
 
@@ -283,13 +497,13 @@ export default function App() {
               directions={directions}
               onDirectionsUpdated={(dirs) => setDirections(dirs)}
               onGoalSelectedAndRoadmapGenerated={loadWorkspaceData}
-              onNavigate={setActivePage}
+              onNavigate={handleNavigate}
             />
           )}
 
           {activePage === 'compare' && <CareerComparisonPage directions={directions} />}
 
-          {activePage === 'streams' && <StreamGuidancePage onNavigate={setActivePage} />}
+          {activePage === 'streams' && <StreamGuidancePage onNavigate={handleNavigate} />}
 
           {activePage === 'roadmap' && (
             <RoadmapPage
@@ -350,7 +564,7 @@ export default function App() {
             <MentorPage
               profile={profile}
               roadmap={roadmap}
-              onNavigate={setActivePage}
+              onNavigate={handleNavigate}
             />
           )}
 

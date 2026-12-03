@@ -35,7 +35,9 @@ export function MentorPage({ profile, roadmap, onNavigate }: MentorPageProps) {
   }
 
   useEffect(() => {
-    loadConversations().catch(() => {});
+    loadConversations().catch((err) => {
+      setError(err instanceof Error ? err.message : 'Could not load conversations.');
+    });
   }, []);
 
   useEffect(() => {
@@ -45,17 +47,24 @@ export function MentorPage({ profile, roadmap, onNavigate }: MentorPageProps) {
     }
     apiRequest<{ messages: AiMessage[] }>(`/api/mentor/conversations/${activeConvId}/messages`)
       .then((res) => setMessages(res.messages))
-      .catch(() => {});
+      .catch((err) => {
+        setError(err instanceof Error ? err.message : 'Could not load conversation messages.');
+      });
   }, [activeConvId]);
 
   async function handleNewTopic() {
-    const res = await apiRequest<{ conversation: AiConversation }>('/api/mentor/conversations', {
-      method: 'POST',
-      body: JSON.stringify({ title: 'New Career Topic' }),
-    });
-    setConversations((prev) => [res.conversation, ...prev]);
-    setActiveConvId(res.conversation.id);
-    setMessages([]);
+    setError('');
+    try {
+      const res = await apiRequest<{ conversation: AiConversation }>('/api/mentor/conversations', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'New Career Topic' }),
+      });
+      setConversations((prev) => [res.conversation, ...prev]);
+      setActiveConvId(res.conversation.id);
+      setMessages([]);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not start a new topic.');
+    }
   }
 
   async function sendPrompt(text: string) {
@@ -209,6 +218,7 @@ export function MentorPage({ profile, roadmap, onNavigate }: MentorPageProps) {
           >
             <input
               type="text"
+              aria-label="Message AI Career Mentor"
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask your AI Career Mentor..."
@@ -249,20 +259,46 @@ export function NotificationsPage({
     }
   );
   const [savedMsg, setSavedMsg] = useState('');
+  const [error, setError] = useState('');
+  const [savingPrefs, setSavingPrefs] = useState(false);
+  const [markingId, setMarkingId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (preferences) {
+      setPrefs(preferences);
+    }
+  }, [preferences]);
 
   async function markRead(id: number) {
-    await apiRequest(`/api/notifications/${id}/read`, { method: 'PATCH' });
-    await onRefresh();
+    setMarkingId(id);
+    setError('');
+    try {
+      await apiRequest(`/api/notifications/${id}/read`, { method: 'PATCH' });
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not mark notification as read.');
+    } finally {
+      setMarkingId(null);
+    }
   }
 
   async function savePrefs(e: FormEvent) {
     e.preventDefault();
-    await apiRequest('/api/notifications/preferences', {
-      method: 'PUT',
-      body: JSON.stringify(prefs),
-    });
-    setSavedMsg('Notification preferences updated.');
-    await onRefresh();
+    setSavingPrefs(true);
+    setError('');
+    setSavedMsg('');
+    try {
+      await apiRequest('/api/notifications/preferences', {
+        method: 'PUT',
+        body: JSON.stringify(prefs),
+      });
+      setSavedMsg('Notification preferences updated.');
+      await onRefresh();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not update preferences.');
+    } finally {
+      setSavingPrefs(false);
+    }
   }
 
   return (
@@ -273,6 +309,12 @@ export function NotificationsPage({
           Optional alerts for roadmap milestones, deadlines, and weekly progress reviews.
         </p>
       </header>
+
+      {error && (
+        <div role="alert" className="p-3.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
+          {error}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <section className="lg:col-span-7 bg-white border border-[#C4C6CF] rounded-xl p-6 flex flex-col gap-3">
@@ -294,11 +336,12 @@ export function NotificationsPage({
                 {!n.isRead && (
                   <button
                     type="button"
+                    disabled={markingId === n.id}
                     onClick={() => markRead(n.id)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-[#C4C6CF] text-xs font-medium text-[#1B1B1E] shrink-0 cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-white border border-[#C4C6CF] text-xs font-medium text-[#1B1B1E] shrink-0 cursor-pointer disabled:opacity-60"
                   >
                     <Check className="w-3.5 h-3.5" aria-hidden="true" />
-                    <span>Mark Read</span>
+                    <span>{markingId === n.id ? 'Saving...' : 'Mark Read'}</span>
                   </button>
                 )}
               </div>
@@ -364,9 +407,10 @@ export function NotificationsPage({
 
           <button
             type="submit"
-            className="px-4 py-2 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer self-start"
+            disabled={savingPrefs}
+            className="px-4 py-2 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer self-start disabled:opacity-60"
           >
-            Save Preferences
+            {savingPrefs ? 'Saving...' : 'Save Preferences'}
           </button>
         </form>
       </div>
@@ -382,17 +426,26 @@ export function SettingsPrivacyPage({
   onAccountDeleted: () => void;
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
 
   async function handleExportData() {
-    const data = await apiRequest<Record<string, unknown>>('/api/account/export');
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `career-guide-export-${user.id}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    setError('');
+    try {
+      const data = await apiRequest<Record<string, unknown>>('/api/account/export');
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `career-guide-export-${user.id}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not export your data.');
+    } finally {
+      setExporting(false);
+    }
   }
 
   async function handleDeleteAccount() {
@@ -431,11 +484,12 @@ export function SettingsPrivacyPage({
         <div className="pt-2">
           <button
             type="button"
+            disabled={exporting}
             onClick={handleExportData}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#C4C6CF] text-sm font-medium text-[#1B1B1E] hover:bg-[#F5F3F6] cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-[#C4C6CF] text-sm font-medium text-[#1B1B1E] hover:bg-[#F5F3F6] cursor-pointer disabled:opacity-60"
           >
             <Download className="w-4 h-4" aria-hidden="true" />
-            <span>Download My Data (JSON)</span>
+            <span>{exporting ? 'Preparing Export...' : 'Download My Data (JSON)'}</span>
           </button>
         </div>
       </section>
@@ -503,8 +557,11 @@ export function AdminConsolePage({
   const [newProvider, setNewProvider] = useState('');
   const [newUrl, setNewUrl] = useState('');
   const [newPrice, setNewPrice] = useState('Free');
+  const [actionError, setActionError] = useState('');
+  const [addingResource, setAddingResource] = useState(false);
 
   async function loadAdmin() {
+    setActionError('');
     const status = await apiRequest<{
       isAdmin: boolean;
       envConfigured: boolean;
@@ -518,7 +575,9 @@ export function AdminConsolePage({
   }
 
   useEffect(() => {
-    loadAdmin().catch(() => {});
+    loadAdmin().catch((err) => {
+      setAuthError(err instanceof Error ? err.message : 'Could not verify admin status.');
+    });
   }, []);
 
   async function handleClaimAdmin(e: FormEvent) {
@@ -539,35 +598,61 @@ export function AdminConsolePage({
 
   async function handleAddResource(e: FormEvent) {
     e.preventDefault();
-    await apiRequest('/api/admin/resources', {
-      method: 'POST',
-      body: JSON.stringify({
-        title: newTitle,
-        provider: newProvider,
-        officialUrl: newUrl,
-        priceText: newPrice,
-      }),
-    });
-    setNewTitle('');
-    setNewProvider('');
-    setNewUrl('');
-    await loadAdmin();
+    setActionError('');
+    setAddingResource(true);
+    try {
+      await apiRequest('/api/admin/resources', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: newTitle,
+          provider: newProvider,
+          officialUrl: newUrl,
+          priceText: newPrice,
+        }),
+      });
+      setNewTitle('');
+      setNewProvider('');
+      setNewUrl('');
+      await loadAdmin();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not add resource.');
+    } finally {
+      setAddingResource(false);
+    }
   }
 
   async function toggleOutdated(itemType: string, itemId: number, current: boolean) {
-    await apiRequest('/api/admin/toggle-outdated', {
-      method: 'POST',
-      body: JSON.stringify({ itemType, itemId, isOutdated: !current }),
-    });
-    await loadAdmin();
+    setActionError('');
+    try {
+      await apiRequest('/api/admin/toggle-outdated', {
+        method: 'POST',
+        body: JSON.stringify({ itemType, itemId, isOutdated: !current }),
+      });
+      await loadAdmin();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update listing status.');
+    }
   }
 
   async function resolveReport(id: number, status: 'resolved' | 'dismissed') {
-    await apiRequest(`/api/admin/reports/${id}/resolve`, {
-      method: 'POST',
-      body: JSON.stringify({ status }),
-    });
-    await loadAdmin();
+    setActionError('');
+    try {
+      await apiRequest(`/api/admin/reports/${id}/resolve`, {
+        method: 'POST',
+        body: JSON.stringify({ status }),
+      });
+      await loadAdmin();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not resolve report.');
+    }
+  }
+
+  if (!bootstrap && authError) {
+    return (
+      <div role="alert" className="p-6 rounded-xl bg-[#FFDAD6] text-[#93000A] text-sm">
+        {authError}
+      </div>
+    );
   }
 
   if (!bootstrap) {
@@ -594,6 +679,7 @@ export function AdminConsolePage({
         <form onSubmit={handleClaimAdmin} className="flex flex-col gap-3">
           <input
             type="password"
+            aria-label="Administrator passcode"
             required
             minLength={6}
             value={passcode}
@@ -620,6 +706,12 @@ export function AdminConsolePage({
           Manage resource records, mark outdated opportunities, resolve student reports, and review aggregate anonymized usage.
         </p>
       </header>
+
+      {actionError && (
+        <div role="alert" className="p-3.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
+          {actionError}
+        </div>
+      )}
 
       {overview && (
         <>
@@ -689,9 +781,10 @@ export function AdminConsolePage({
             </label>
             <button
               type="submit"
-              className="px-4 py-2 rounded-lg bg-[#0369A1] text-white text-sm font-medium cursor-pointer"
+              disabled={addingResource}
+              className="px-4 py-2 rounded-lg bg-[#0369A1] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
             >
-              Add Resource
+              {addingResource ? 'Adding...' : 'Add Resource'}
             </button>
           </form>
 

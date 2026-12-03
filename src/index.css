@@ -14,8 +14,17 @@
     color: #1B1B1E;
   }
 
+  body {
+    overflow-x: clip;
+  }
+
   h1, h2, h3, .font-headline {
     font-family: var(--font-headline);
+  }
+
+  :focus-visible {
+    outline: 2px solid #0369A1;
+    outline-offset: 2px;
   }
 }
 

@@ -18,7 +18,7 @@ import type {
   StudentSkill,
   StudyLog,
 } from '../types';
-import { apiRequest } from '../lib/api';
+import { apiRequest, safeExternalHref } from '../lib/api';
 
 interface DashboardPageProps {
   profile: StudentProfile | null;
@@ -57,6 +57,8 @@ export function DashboardPage({
   const [mentorLoading, setMentorLoading] = useState(false);
   const [mentorError, setMentorError] = useState('');
   const [adjusting, setAdjusting] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [togglingTaskId, setTogglingTaskId] = useState<number | null>(null);
 
   const tasks = roadmap?.tasks || [];
   const completedTasks = tasks.filter((t) => t.status === 'completed');
@@ -113,14 +115,29 @@ export function DashboardPage({
 
   async function handleQuickAdjust30() {
     setAdjusting(true);
+    setActionError('');
     try {
       await onAdjustSchedule(30);
       setMentorReply(
         'Your roadmap schedule has been updated to 30 mins/day. Focus on one small task per day to stay consistent.'
       );
       setMentorModalOpen(true);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update schedule.');
     } finally {
       setAdjusting(false);
+    }
+  }
+
+  async function handleTaskCheckboxToggle(task: RoadmapTask) {
+    setTogglingTaskId(task.id);
+    setActionError('');
+    try {
+      await onTaskToggle(task);
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : 'Could not update task status.');
+    } finally {
+      setTogglingTaskId(null);
     }
   }
 
@@ -193,6 +210,12 @@ export function DashboardPage({
           </button>
         </div>
       </header>
+
+      {actionError && (
+        <div role="alert" className="p-3.5 rounded-lg bg-[#FFDAD6] text-[#93000A] text-sm">
+          {actionError}
+        </div>
+      )}
 
       {/* Top 4-Column KPI Strip */}
       <section aria-label="Key progress metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
@@ -309,7 +332,8 @@ export function DashboardPage({
                       <input
                         type="checkbox"
                         checked={done}
-                        onChange={() => onTaskToggle(task)}
+                        disabled={togglingTaskId === task.id}
+                        onChange={() => handleTaskCheckboxToggle(task)}
                         className="mt-1 rounded border-[#C4C6CF] text-[#0369A1] focus:ring-[#0369A1]"
                       />
                       <div className="flex-1 flex flex-col gap-0.5 min-w-0">
@@ -473,28 +497,33 @@ export function DashboardPage({
           </header>
 
           <div className="flex flex-col gap-3">
-            {displayHackathons.map((h) => (
-              <div
-                key={h.id}
-                className="p-4 rounded-lg border border-[#E0E2EB] flex items-start justify-between gap-3 hover:bg-[#FAF9FC]"
-              >
-                <div className="min-w-0">
-                  <h3 className="text-sm font-semibold text-[#1B1B1E]">{h.name}</h3>
-                  <p className="text-xs text-[#44474E] mt-0.5">
-                    {h.organizer} · {h.format} · Deadline {h.registrationDeadline}
-                  </p>
-                </div>
-                <a
-                  href={h.officialUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-[#0369A1] hover:underline"
+            {displayHackathons.map((h) => {
+              const safeUrl = safeExternalHref(h.officialUrl);
+              return (
+                <div
+                  key={h.id}
+                  className="p-4 rounded-lg border border-[#E0E2EB] flex items-start justify-between gap-3 hover:bg-[#FAF9FC]"
                 >
-                  <span>Official</span>
-                  <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
-                </a>
-              </div>
-            ))}
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-semibold text-[#1B1B1E]">{h.name}</h3>
+                    <p className="text-xs text-[#44474E] mt-0.5">
+                      {h.organizer} · {h.format} · Deadline {h.registrationDeadline}
+                    </p>
+                  </div>
+                  {safeUrl && (
+                    <a
+                      href={safeUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="shrink-0 inline-flex items-center gap-1 text-xs font-medium text-[#0369A1] hover:underline"
+                    >
+                      <span>Official</span>
+                      <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </article>
 
@@ -578,6 +607,7 @@ export function DashboardPage({
             <form onSubmit={handleQuickMentorSubmit} className="flex items-center gap-2">
               <input
                 type="text"
+                aria-label="Ask AI Career Mentor"
                 value={mentorInput}
                 onChange={(e) => setMentorInput(e.target.value)}
                 placeholder="e.g. What should I study next?"

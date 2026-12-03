@@ -3,13 +3,40 @@ import type { NextFunction, Request, Response } from 'express';
 import { db } from './db.ts';
 import type { UserRole } from '../src/types.ts';
 
-const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
-export const SESSION_COOKIE_NAME = 'cg_session';
+const SESSION_COOKIE_NAME = 'cg_session';
+export { SESSION_COOKIE_NAME };
+
+let cachedSessionSecret: string | null = null;
 
 function getSessionSecret(): string {
-  return process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
-    ? process.env.SESSION_SECRET.trim()
-    : FALLBACK_SESSION_SECRET;
+  const envSecret = process.env.SESSION_SECRET?.trim();
+  if (envSecret && envSecret.length >= 16) {
+    return envSecret;
+  }
+  if (cachedSessionSecret) {
+    return cachedSessionSecret;
+  }
+  try {
+    const existing = db
+      .prepare("SELECT value FROM admin_config WHERE key = 'session_secret'")
+      .get() as { value: string } | undefined;
+    if (existing?.value && existing.value.length >= 32) {
+      cachedSessionSecret = existing.value;
+      return cachedSessionSecret;
+    }
+    const generated = crypto.randomBytes(32).toString('hex');
+    db.prepare(
+      "INSERT OR IGNORE INTO admin_config (key, value) VALUES ('session_secret', ?)"
+    ).run(generated);
+    const stored = db
+      .prepare("SELECT value FROM admin_config WHERE key = 'session_secret'")
+      .get() as { value: string } | undefined;
+    cachedSessionSecret = stored?.value || generated;
+    return cachedSessionSecret;
+  } catch {
+    cachedSessionSecret = crypto.randomBytes(32).toString('hex');
+    return cachedSessionSecret;
+  }
 }
 
 export function hashPassword(password: string): string {
@@ -154,19 +181,23 @@ export interface AuthenticatedRequest extends Request {
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
-  let token: string | null = null;
-  let usedCookie = false;
+  const bearerToken =
+    authHeader && authHeader.startsWith('Bearer ')
+      ? authHeader.slice('Bearer '.length).trim()
+      : null;
+  const cookieToken = parseCookieToken(req);
 
-  if (authHeader && authHeader.startsWith('Bearer ')) {
-    token = authHeader.slice('Bearer '.length).trim();
-  } else {
-    token = parseCookieToken(req);
-    usedCookie = Boolean(token);
-  }
-
-  if (!token) {
+  if (!bearerToken && !cookieToken) {
     res.status(401).json({ error: 'Authentication required. Please sign in.' });
     return;
+  }
+
+  let payload: SessionPayload | null = bearerToken ? verifySessionToken(bearerToken) : null;
+  let usedCookie = false;
+
+  if (!payload && cookieToken) {
+    payload = verifySessionToken(cookieToken);
+    usedCookie = Boolean(payload);
   }
 
   if (usedCookie && !verifySameOriginOrCustomHeader(req)) {
@@ -174,8 +205,10 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     return;
   }
 
-  const payload = verifySessionToken(token);
   if (!payload) {
+    if (cookieToken) {
+      clearSessionCookie(req, res);
+    }
     res.status(401).json({ error: 'Your session is invalid or expired. Please sign in again.' });
     return;
   }
@@ -185,7 +218,10 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     .get(payload.userId) as { id: number; email: string; full_name: string; role: UserRole } | undefined;
 
   if (!row) {
-    res.status(401).json({ error: 'Account no longer exists.' });
+    if (cookieToken) {
+      clearSessionCookie(req, res);
+    }
+    res.status(401).json({ error: 'Your session is invalid or expired. Please sign in again.' });
     return;
   }
 

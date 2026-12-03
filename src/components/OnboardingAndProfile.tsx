@@ -1,52 +1,247 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Sparkles, CheckCircle2, Info, ArrowRight, ArrowLeft } from 'lucide-react';
-import type { PageId, StudentProfile } from '../types';
+import type { PageId, StudentProfile, User } from '../types';
 import { apiRequest } from '../lib/api';
 
 interface OnboardingProps {
+  userId: number;
   initialProfile: StudentProfile | null;
   onProfileSaved: (profile: StudentProfile) => void;
   onNavigate: (page: PageId) => void;
 }
 
+interface OnboardingDraft {
+  step: number;
+  educationLevel: string;
+  boardOrUniversity: string;
+  streamOrMajor: string;
+  currentYear: string;
+  enjoyedSubjects: string;
+  challengingSubjects: string;
+  preferredLocation: string;
+  willingToRelocate: boolean;
+  interestsRaw: string;
+  careerCuriosityRaw: string;
+  workStyle: string;
+  preferredLanguagesRaw: string;
+  knownSkillsRaw: string;
+  toolsUsedRaw: string;
+  completedProjectsText: string;
+  completedCertsText: string;
+  experienceText: string;
+  shortTermGoal: string;
+  longTermGoal: string;
+  dailyStudyMinutes: number;
+  monthlyBudgetInr: number;
+  studyMode: 'online' | 'offline' | 'hybrid';
+  eventLocationPref: string;
+}
+
+function draftKey(userId: number): string {
+  return `cg_onboarding_draft_${userId}`;
+}
+
+function readDraft(userId: number): Partial<OnboardingDraft> | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.sessionStorage.getItem(draftKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<OnboardingDraft>;
+    return parsed && typeof parsed === 'object' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
 export function OnboardingWizard({
+  userId,
   initialProfile,
   onProfileSaved,
   onNavigate,
 }: OnboardingProps) {
-  const [step, setStep] = useState(1);
+  const initialDraft = useRef(readDraft(userId));
+  const d = initialDraft.current;
+
+  const [step, setStep] = useState<number>(
+    d?.step && d.step >= 1 && d.step <= 5 ? d.step : 1
+  );
   const [saving, setSaving] = useState(false);
   const [interpreting, setInterpreting] = useState(false);
   const [error, setError] = useState('');
 
-  const [educationLevel, setEducationLevel] = useState(initialProfile?.educationLevel || 'Class 10');
-  const [boardOrUniversity, setBoardOrUniversity] = useState(initialProfile?.boardOrUniversity || '');
-  const [streamOrMajor, setStreamOrMajor] = useState(initialProfile?.streamOrMajor || '');
-  const [currentYear, setCurrentYear] = useState(initialProfile?.currentYear || '');
-  const [enjoyedSubjects, setEnjoyedSubjects] = useState(initialProfile?.enjoyedSubjects || '');
-  const [challengingSubjects, setChallengingSubjects] = useState(initialProfile?.challengingSubjects || '');
-  const [preferredLocation, setPreferredLocation] = useState(initialProfile?.preferredLocation || '');
-  const [willingToRelocate, setWillingToRelocate] = useState(initialProfile?.willingToRelocate ?? true);
-
-  const [interestsRaw, setInterestsRaw] = useState((initialProfile?.interests || []).join(', '));
-  const [careerCuriosityRaw, setCareerCuriosityRaw] = useState((initialProfile?.careerCuriosity || []).join(', '));
-  const [workStyle, setWorkStyle] = useState(initialProfile?.workStyle || 'Practical & problem-solving');
-  const [preferredLanguagesRaw, setPreferredLanguagesRaw] = useState(
-    (initialProfile?.preferredLanguages?.length ? initialProfile.preferredLanguages : ['English']).join(', ')
+  const [educationLevel, setEducationLevel] = useState(
+    d?.educationLevel ?? initialProfile?.educationLevel ?? 'Class 10'
+  );
+  const [boardOrUniversity, setBoardOrUniversity] = useState(
+    d?.boardOrUniversity ?? initialProfile?.boardOrUniversity ?? ''
+  );
+  const [streamOrMajor, setStreamOrMajor] = useState(
+    d?.streamOrMajor ?? initialProfile?.streamOrMajor ?? ''
+  );
+  const [currentYear, setCurrentYear] = useState(
+    d?.currentYear ?? initialProfile?.currentYear ?? ''
+  );
+  const [enjoyedSubjects, setEnjoyedSubjects] = useState(
+    d?.enjoyedSubjects ?? initialProfile?.enjoyedSubjects ?? ''
+  );
+  const [challengingSubjects, setChallengingSubjects] = useState(
+    d?.challengingSubjects ?? initialProfile?.challengingSubjects ?? ''
+  );
+  const [preferredLocation, setPreferredLocation] = useState(
+    d?.preferredLocation ?? initialProfile?.preferredLocation ?? ''
+  );
+  const [willingToRelocate, setWillingToRelocate] = useState(
+    d?.willingToRelocate ?? initialProfile?.willingToRelocate ?? true
   );
 
-  const [knownSkillsRaw, setKnownSkillsRaw] = useState((initialProfile?.knownSkills || []).join(', '));
-  const [toolsUsedRaw, setToolsUsedRaw] = useState((initialProfile?.toolsUsed || []).join(', '));
-  const [completedProjectsText, setCompletedProjectsText] = useState(initialProfile?.completedProjectsText || '');
-  const [completedCertsText, setCompletedCertsText] = useState(initialProfile?.completedCertsText || '');
-  const [experienceText, setExperienceText] = useState(initialProfile?.experienceText || '');
+  const [interestsRaw, setInterestsRaw] = useState(
+    d?.interestsRaw ?? (initialProfile?.interests || []).join(', ')
+  );
+  const [careerCuriosityRaw, setCareerCuriosityRaw] = useState(
+    d?.careerCuriosityRaw ?? (initialProfile?.careerCuriosity || []).join(', ')
+  );
+  const [workStyle, setWorkStyle] = useState(
+    d?.workStyle ?? initialProfile?.workStyle ?? 'Practical & hands-on'
+  );
+  const [preferredLanguagesRaw, setPreferredLanguagesRaw] = useState(
+    d?.preferredLanguagesRaw ??
+      (initialProfile?.preferredLanguages?.length
+        ? initialProfile.preferredLanguages
+        : ['English']
+      ).join(', ')
+  );
 
-  const [shortTermGoal, setShortTermGoal] = useState(initialProfile?.shortTermGoal || '');
-  const [longTermGoal, setLongTermGoal] = useState(initialProfile?.longTermGoal || '');
-  const [dailyStudyMinutes, setDailyStudyMinutes] = useState(initialProfile?.dailyStudyMinutes || 45);
-  const [monthlyBudgetInr, setMonthlyBudgetInr] = useState(initialProfile?.monthlyBudgetInr || 0);
-  const [studyMode, setStudyMode] = useState<'online' | 'offline' | 'hybrid'>(initialProfile?.studyMode || 'online');
-  const [eventLocationPref, setEventLocationPref] = useState(initialProfile?.eventLocationPref || '');
+  const [knownSkillsRaw, setKnownSkillsRaw] = useState(
+    d?.knownSkillsRaw ?? (initialProfile?.knownSkills || []).join(', ')
+  );
+  const [toolsUsedRaw, setToolsUsedRaw] = useState(
+    d?.toolsUsedRaw ?? (initialProfile?.toolsUsed || []).join(', ')
+  );
+  const [completedProjectsText, setCompletedProjectsText] = useState(
+    d?.completedProjectsText ?? initialProfile?.completedProjectsText ?? ''
+  );
+  const [completedCertsText, setCompletedCertsText] = useState(
+    d?.completedCertsText ?? initialProfile?.completedCertsText ?? ''
+  );
+  const [experienceText, setExperienceText] = useState(
+    d?.experienceText ?? initialProfile?.experienceText ?? ''
+  );
+
+  const [shortTermGoal, setShortTermGoal] = useState(
+    d?.shortTermGoal ?? initialProfile?.shortTermGoal ?? ''
+  );
+  const [longTermGoal, setLongTermGoal] = useState(
+    d?.longTermGoal ?? initialProfile?.longTermGoal ?? ''
+  );
+  const [dailyStudyMinutes, setDailyStudyMinutes] = useState<number>(
+    d?.dailyStudyMinutes ?? initialProfile?.dailyStudyMinutes ?? 45
+  );
+  const [monthlyBudgetInr, setMonthlyBudgetInr] = useState<number>(
+    d?.monthlyBudgetInr ?? initialProfile?.monthlyBudgetInr ?? 0
+  );
+  const [studyMode, setStudyMode] = useState<'online' | 'offline' | 'hybrid'>(
+    d?.studyMode ?? initialProfile?.studyMode ?? 'online'
+  );
+  const [eventLocationPref, setEventLocationPref] = useState(
+    d?.eventLocationPref ?? initialProfile?.eventLocationPref ?? ''
+  );
+
+  // Sync from server profile when it loads asynchronously, unless user has an active local draft
+  const syncedServerRef = useRef(Boolean(d));
+  useEffect(() => {
+    if (!initialProfile || syncedServerRef.current) return;
+    syncedServerRef.current = true;
+    setEducationLevel(initialProfile.educationLevel || 'Class 10');
+    setBoardOrUniversity(initialProfile.boardOrUniversity || '');
+    setStreamOrMajor(initialProfile.streamOrMajor || '');
+    setCurrentYear(initialProfile.currentYear || '');
+    setEnjoyedSubjects(initialProfile.enjoyedSubjects || '');
+    setChallengingSubjects(initialProfile.challengingSubjects || '');
+    setPreferredLocation(initialProfile.preferredLocation || '');
+    setWillingToRelocate(initialProfile.willingToRelocate ?? true);
+    setInterestsRaw((initialProfile.interests || []).join(', '));
+    setCareerCuriosityRaw((initialProfile.careerCuriosity || []).join(', '));
+    setWorkStyle(initialProfile.workStyle || 'Practical & hands-on');
+    setPreferredLanguagesRaw(
+      (initialProfile.preferredLanguages?.length
+        ? initialProfile.preferredLanguages
+        : ['English']
+      ).join(', ')
+    );
+    setKnownSkillsRaw((initialProfile.knownSkills || []).join(', '));
+    setToolsUsedRaw((initialProfile.toolsUsed || []).join(', '));
+    setCompletedProjectsText(initialProfile.completedProjectsText || '');
+    setCompletedCertsText(initialProfile.completedCertsText || '');
+    setExperienceText(initialProfile.experienceText || '');
+    setShortTermGoal(initialProfile.shortTermGoal || '');
+    setLongTermGoal(initialProfile.longTermGoal || '');
+    setDailyStudyMinutes(initialProfile.dailyStudyMinutes || 45);
+    setMonthlyBudgetInr(initialProfile.monthlyBudgetInr || 0);
+    setStudyMode(initialProfile.studyMode || 'online');
+    setEventLocationPref(initialProfile.eventLocationPref || '');
+  }, [initialProfile]);
+
+  // Persist non-sensitive onboarding draft across browser refreshes
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const snapshot: OnboardingDraft = {
+      step,
+      educationLevel,
+      boardOrUniversity,
+      streamOrMajor,
+      currentYear,
+      enjoyedSubjects,
+      challengingSubjects,
+      preferredLocation,
+      willingToRelocate,
+      interestsRaw,
+      careerCuriosityRaw,
+      workStyle,
+      preferredLanguagesRaw,
+      knownSkillsRaw,
+      toolsUsedRaw,
+      completedProjectsText,
+      completedCertsText,
+      experienceText,
+      shortTermGoal,
+      longTermGoal,
+      dailyStudyMinutes,
+      monthlyBudgetInr,
+      studyMode,
+      eventLocationPref,
+    };
+    try {
+      window.sessionStorage.setItem(draftKey(userId), JSON.stringify(snapshot));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [
+    userId,
+    step,
+    educationLevel,
+    boardOrUniversity,
+    streamOrMajor,
+    currentYear,
+    enjoyedSubjects,
+    challengingSubjects,
+    preferredLocation,
+    willingToRelocate,
+    interestsRaw,
+    careerCuriosityRaw,
+    workStyle,
+    preferredLanguagesRaw,
+    knownSkillsRaw,
+    toolsUsedRaw,
+    completedProjectsText,
+    completedCertsText,
+    experienceText,
+    shortTermGoal,
+    longTermGoal,
+    dailyStudyMinutes,
+    monthlyBudgetInr,
+    studyMode,
+    eventLocationPref,
+  ]);
 
   function parseList(raw: string): string[] {
     return raw
@@ -55,39 +250,133 @@ export function OnboardingWizard({
       .filter(Boolean);
   }
 
+  function validateStep(stepNum: number): string | null {
+    if (stepNum === 1) {
+      if (!educationLevel.trim()) return 'Please select your current education level.';
+      if (preferredLocation.trim().length > 100) {
+        return 'Preferred location should be 100 characters or fewer.';
+      }
+      return null;
+    }
+    if (stepNum === 2) {
+      const hasInterests = parseList(interestsRaw).length > 0;
+      const hasCuriosity = parseList(careerCuriosityRaw).length > 0;
+      if (!hasInterests && !hasCuriosity) {
+        return 'Please enter at least one topic you enjoy or a career area you are curious about.';
+      }
+      if (parseList(preferredLanguagesRaw).length === 0) {
+        return 'Please enter at least one preferred learning language (e.g. English).';
+      }
+      return null;
+    }
+    if (stepNum === 3) {
+      if (completedProjectsText.length > 1000 || experienceText.length > 1000) {
+        return 'Project and experience descriptions must be under 1000 characters.';
+      }
+      return null;
+    }
+    if (stepNum === 4) {
+      if (!shortTermGoal.trim() && !longTermGoal.trim()) {
+        return 'Please enter either a short-term goal or a career direction you want to explore.';
+      }
+      return null;
+    }
+    if (stepNum === 5) {
+      if (!Number.isFinite(dailyStudyMinutes) || dailyStudyMinutes < 15 || dailyStudyMinutes > 480) {
+        return 'Daily study time must be between 15 and 480 minutes.';
+      }
+      if (!Number.isFinite(monthlyBudgetInr) || monthlyBudgetInr < 0 || monthlyBudgetInr > 500000) {
+        return 'Monthly budget must be 0 or a realistic positive INR amount.';
+      }
+      return null;
+    }
+    return null;
+  }
+
+  function buildPayload(completeOnboarding: boolean) {
+    return {
+      educationLevel,
+      boardOrUniversity,
+      streamOrMajor,
+      currentYear,
+      enjoyedSubjects,
+      challengingSubjects,
+      preferredLocation,
+      willingToRelocate,
+      interests: parseList(interestsRaw),
+      careerCuriosity: parseList(careerCuriosityRaw),
+      workStyle,
+      preferredLanguages: parseList(preferredLanguagesRaw),
+      knownSkills: parseList(knownSkillsRaw),
+      toolsUsed: parseList(toolsUsedRaw),
+      completedProjectsText,
+      completedCertsText,
+      experienceText,
+      shortTermGoal,
+      longTermGoal,
+      dailyStudyMinutes: Number.isFinite(dailyStudyMinutes) ? Math.min(480, Math.max(15, dailyStudyMinutes)) : 45,
+      monthlyBudgetInr: Number.isFinite(monthlyBudgetInr) ? Math.max(0, monthlyBudgetInr) : 0,
+      studyMode,
+      eventLocationPref,
+      onboardingCompleted: completeOnboarding,
+    };
+  }
+
+  function handleStepJump(targetStep: number) {
+    setError('');
+    if (targetStep <= step) {
+      setStep(targetStep);
+      return;
+    }
+    for (let s = step; s < targetStep; s += 1) {
+      const err = validateStep(s);
+      if (err) {
+        setStep(s);
+        setError(err);
+        return;
+      }
+    }
+    setStep(targetStep);
+  }
+
+  async function handleNextStep() {
+    const err = validateStep(step);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setError('');
+    const nextStep = Math.min(5, step + 1);
+    setStep(nextStep);
+    // Persist partial progress to server in the background so it survives devices/re-login too
+    try {
+      const res = await apiRequest<{ profile: StudentProfile }>('/api/profile', {
+        method: 'PUT',
+        body: JSON.stringify(buildPayload(Boolean(initialProfile?.onboardingCompleted))),
+      });
+      onProfileSaved(res.profile);
+    } catch {
+      // Local session draft still preserves step progress
+    }
+  }
+
   async function saveProfile(completeOnboarding: boolean, runAiInterpretation: boolean) {
+    if (runAiInterpretation) {
+      for (let s = 1; s <= 5; s += 1) {
+        const err = validateStep(s);
+        if (err) {
+          setStep(s);
+          setError(err);
+          return;
+        }
+      }
+    }
     setSaving(true);
     setError('');
     try {
-      const payload = {
-        educationLevel,
-        boardOrUniversity,
-        streamOrMajor,
-        currentYear,
-        enjoyedSubjects,
-        challengingSubjects,
-        preferredLocation,
-        willingToRelocate,
-        interests: parseList(interestsRaw),
-        careerCuriosity: parseList(careerCuriosityRaw),
-        workStyle,
-        preferredLanguages: parseList(preferredLanguagesRaw),
-        knownSkills: parseList(knownSkillsRaw),
-        toolsUsed: parseList(toolsUsedRaw),
-        completedProjectsText,
-        completedCertsText,
-        experienceText,
-        shortTermGoal,
-        longTermGoal,
-        dailyStudyMinutes,
-        monthlyBudgetInr,
-        studyMode,
-        eventLocationPref,
-        onboardingCompleted: completeOnboarding,
-      };
       const res = await apiRequest<{ profile: StudentProfile }>('/api/profile', {
         method: 'PUT',
-        body: JSON.stringify(payload),
+        body: JSON.stringify(buildPayload(completeOnboarding)),
       });
       let finalProfile = res.profile;
       if (runAiInterpretation) {
@@ -98,7 +387,6 @@ export function OnboardingWizard({
           });
           finalProfile = aiRes.profile;
         } catch (aiErr) {
-          // Profile is still saved even if Gemini key isn't configured yet
           setError(
             aiErr instanceof Error
               ? `Profile saved, but AI summary could not run: ${aiErr.message}`
@@ -106,6 +394,13 @@ export function OnboardingWizard({
           );
         } finally {
           setInterpreting(false);
+        }
+      }
+      if (typeof window !== 'undefined') {
+        try {
+          window.sessionStorage.removeItem(draftKey(userId));
+        } catch {
+          // ignore
         }
       }
       onProfileSaved(finalProfile);
@@ -119,35 +414,43 @@ export function OnboardingWizard({
     }
   }
 
+  const stepLabels = [
+    '1. Education',
+    '2. Interests',
+    '3. Skills',
+    '4. Career Goals',
+    '5. Time & Budget',
+  ];
+
   return (
     <div className="max-w-3xl mx-auto flex flex-col gap-6">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#C4C6CF]">
         <div>
           <h1 className="text-2xl font-bold text-[#1B1B1E]">Student Onboarding Assessment</h1>
           <p className="text-sm text-[#44474E]">
-            Step {step} of 4 · Share only what helps us personalize your career roadmap. You can skip optional fields anytime.
+            Step {step} of 5 · Share what helps Career Guide personalize your roadmap. Drafts save automatically.
           </p>
         </div>
         <button
           type="button"
           onClick={() => saveProfile(true, false)}
           disabled={saving}
-          className="text-sm font-medium text-[#0369A1] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+          className="text-sm font-medium text-[#0369A1] hover:underline whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-60"
         >
-          Skip remaining &amp; finish later
+          {saving ? 'Saving...' : 'Skip remaining & finish later'}
         </button>
       </header>
 
       {/* Progress steps */}
-      <div className="grid grid-cols-4 gap-2">
-        {['1. Education', '2. Interests', '3. Skills', '4. Goals & Time'].map((label, idx) => {
+      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
+        {stepLabels.map((label, idx) => {
           const active = step === idx + 1;
           const done = step > idx + 1;
           return (
             <button
               key={label}
               type="button"
-              onClick={() => setStep(idx + 1)}
+              onClick={() => handleStepJump(idx + 1)}
               className={`py-2 px-3 rounded-lg text-xs font-medium text-left transition-colors cursor-pointer ${
                 active
                   ? 'bg-[#0F294A] text-white'
@@ -180,8 +483,11 @@ export function OnboardingWizard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Current Education Level</label>
+                <label htmlFor="ob-edu-level" className="text-sm font-medium text-[#1B1B1E]">
+                  Current Education Level *
+                </label>
                 <select
+                  id="ob-edu-level"
                   value={educationLevel}
                   onChange={(e) => setEducationLevel(e.target.value)}
                   className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm bg-white"
@@ -195,8 +501,11 @@ export function OnboardingWizard({
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Board or University (optional)</label>
+                <label htmlFor="ob-board" className="text-sm font-medium text-[#1B1B1E]">
+                  Board or University (optional)
+                </label>
                 <input
+                  id="ob-board"
                   type="text"
                   value={boardOrUniversity}
                   onChange={(e) => setBoardOrUniversity(e.target.value)}
@@ -205,8 +514,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Stream or Major (if chosen)</label>
+                <label htmlFor="ob-stream" className="text-sm font-medium text-[#1B1B1E]">
+                  Stream or Major (if chosen)
+                </label>
                 <input
+                  id="ob-stream"
                   type="text"
                   value={streamOrMajor}
                   onChange={(e) => setStreamOrMajor(e.target.value)}
@@ -215,8 +527,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Current Year or Semester</label>
+                <label htmlFor="ob-year" className="text-sm font-medium text-[#1B1B1E]">
+                  Current Year or Semester
+                </label>
                 <input
+                  id="ob-year"
                   type="text"
                   value={currentYear}
                   onChange={(e) => setCurrentYear(e.target.value)}
@@ -225,8 +540,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Subjects You Enjoy</label>
+                <label htmlFor="ob-enjoyed" className="text-sm font-medium text-[#1B1B1E]">
+                  Subjects You Enjoy
+                </label>
                 <input
+                  id="ob-enjoyed"
                   type="text"
                   value={enjoyedSubjects}
                   onChange={(e) => setEnjoyedSubjects(e.target.value)}
@@ -235,8 +553,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Subjects You Find Challenging</label>
+                <label htmlFor="ob-challenging" className="text-sm font-medium text-[#1B1B1E]">
+                  Subjects You Find Challenging
+                </label>
                 <input
+                  id="ob-challenging"
                   type="text"
                   value={challengingSubjects}
                   onChange={(e) => setChallengingSubjects(e.target.value)}
@@ -248,8 +569,11 @@ export function OnboardingWizard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Preferred Study / Work City (optional)</label>
+                <label htmlFor="ob-location" className="text-sm font-medium text-[#1B1B1E]">
+                  Preferred Study / Work City (optional)
+                </label>
                 <input
+                  id="ob-location"
                   type="text"
                   value={preferredLocation}
                   onChange={(e) => setPreferredLocation(e.target.value)}
@@ -257,7 +581,7 @@ export function OnboardingWizard({
                   className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm"
                 />
               </div>
-              <label className="flex items-center gap-2.5 text-sm text-[#1B1B1E] pt-6 cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm text-[#1B1B1E] sm:pt-6 cursor-pointer">
                 <input
                   type="checkbox"
                   checked={willingToRelocate}
@@ -273,8 +597,11 @@ export function OnboardingWizard({
         {step === 2 && (
           <>
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#1B1B1E]">Topics &amp; Activities You Enjoy (comma-separated)</label>
+              <label htmlFor="ob-interests" className="text-sm font-medium text-[#1B1B1E]">
+                Topics &amp; Activities You Enjoy (comma-separated) *
+              </label>
               <input
+                id="ob-interests"
                 type="text"
                 value={interestsRaw}
                 onChange={(e) => setInterestsRaw(e.target.value)}
@@ -284,8 +611,11 @@ export function OnboardingWizard({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#1B1B1E]">Career Areas You Are Curious About</label>
+              <label htmlFor="ob-curiosity" className="text-sm font-medium text-[#1B1B1E]">
+                Career Areas You Are Curious About
+              </label>
               <input
+                id="ob-curiosity"
                 type="text"
                 value={careerCuriosityRaw}
                 onChange={(e) => setCareerCuriosityRaw(e.target.value)}
@@ -296,8 +626,11 @@ export function OnboardingWizard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Preferred Work Style</label>
+                <label htmlFor="ob-workstyle" className="text-sm font-medium text-[#1B1B1E]">
+                  Preferred Work Style
+                </label>
                 <select
+                  id="ob-workstyle"
                   value={workStyle}
                   onChange={(e) => setWorkStyle(e.target.value)}
                   className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm bg-white"
@@ -310,8 +643,11 @@ export function OnboardingWizard({
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Preferred Learning Languages</label>
+                <label htmlFor="ob-languages" className="text-sm font-medium text-[#1B1B1E]">
+                  Preferred Learning Languages *
+                </label>
                 <input
+                  id="ob-languages"
                   type="text"
                   value={preferredLanguagesRaw}
                   onChange={(e) => setPreferredLanguagesRaw(e.target.value)}
@@ -326,8 +662,11 @@ export function OnboardingWizard({
         {step === 3 && (
           <>
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#1B1B1E]">Skills You Already Know (comma-separated)</label>
+              <label htmlFor="ob-skills" className="text-sm font-medium text-[#1B1B1E]">
+                Skills You Already Know (comma-separated, optional)
+              </label>
               <input
+                id="ob-skills"
                 type="text"
                 value={knownSkillsRaw}
                 onChange={(e) => setKnownSkillsRaw(e.target.value)}
@@ -337,8 +676,11 @@ export function OnboardingWizard({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#1B1B1E]">Tools or Software Used (optional)</label>
+              <label htmlFor="ob-tools" className="text-sm font-medium text-[#1B1B1E]">
+                Tools or Software Used (optional)
+              </label>
               <input
+                id="ob-tools"
                 type="text"
                 value={toolsUsedRaw}
                 onChange={(e) => setToolsUsedRaw(e.target.value)}
@@ -348,8 +690,11 @@ export function OnboardingWizard({
             </div>
 
             <div className="flex flex-col gap-1.5">
-              <label className="text-sm font-medium text-[#1B1B1E]">Projects Completed (optional)</label>
+              <label htmlFor="ob-projects" className="text-sm font-medium text-[#1B1B1E]">
+                Projects Completed (optional)
+              </label>
               <textarea
+                id="ob-projects"
                 rows={2}
                 value={completedProjectsText}
                 onChange={(e) => setCompletedProjectsText(e.target.value)}
@@ -360,8 +705,11 @@ export function OnboardingWizard({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Courses / Certifications Completed</label>
+                <label htmlFor="ob-certs" className="text-sm font-medium text-[#1B1B1E]">
+                  Courses / Certifications Completed
+                </label>
                 <input
+                  id="ob-certs"
                   type="text"
                   value={completedCertsText}
                   onChange={(e) => setCompletedCertsText(e.target.value)}
@@ -370,8 +718,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Clubs, Competitions or Volunteering</label>
+                <label htmlFor="ob-exp" className="text-sm font-medium text-[#1B1B1E]">
+                  Clubs, Competitions or Volunteering
+                </label>
                 <input
+                  id="ob-exp"
                   type="text"
                   value={experienceText}
                   onChange={(e) => setExperienceText(e.target.value)}
@@ -388,14 +739,17 @@ export function OnboardingWizard({
             <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#E0F2FE] text-[#0C4A6E] text-xs">
               <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                Why we ask about budget &amp; time: Career Guide prioritizes free courses when budget is INR 0 and sizes daily roadmap tasks to fit your real schedule.
+                Share at least a 3-month objective or a long-term direction so Career Guide can suggest realistic pathways and entry milestones.
               </span>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Short-Term Goal (next 3 months)</label>
+                <label htmlFor="ob-short-goal" className="text-sm font-medium text-[#1B1B1E]">
+                  Short-Term Goal (next 3 months) *
+                </label>
                 <input
+                  id="ob-short-goal"
                   type="text"
                   value={shortTermGoal}
                   onChange={(e) => setShortTermGoal(e.target.value)}
@@ -404,8 +758,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Long-Term Direction (if you have one)</label>
+                <label htmlFor="ob-long-goal" className="text-sm font-medium text-[#1B1B1E]">
+                  Long-Term Direction (if you have one)
+                </label>
                 <input
+                  id="ob-long-goal"
                   type="text"
                   value={longTermGoal}
                   onChange={(e) => setLongTermGoal(e.target.value)}
@@ -414,29 +771,11 @@ export function OnboardingWizard({
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Daily Study Time Available (minutes/day)</label>
-                <input
-                  type="number"
-                  min={15}
-                  max={480}
-                  value={dailyStudyMinutes}
-                  onChange={(e) => setDailyStudyMinutes(Number(e.target.value))}
-                  className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm font-mono tabular-nums"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Monthly Learning Budget (INR)</label>
-                <input
-                  type="number"
-                  min={0}
-                  value={monthlyBudgetInr}
-                  onChange={(e) => setMonthlyBudgetInr(Number(e.target.value))}
-                  className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm font-mono tabular-nums"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Preferred Mode for Events &amp; Internships</label>
+                <label htmlFor="ob-study-mode" className="text-sm font-medium text-[#1B1B1E]">
+                  Preferred Mode for Events &amp; Internships
+                </label>
                 <select
+                  id="ob-study-mode"
                   value={studyMode}
                   onChange={(e) => setStudyMode(e.target.value as 'online' | 'offline' | 'hybrid')}
                   className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm bg-white"
@@ -447,8 +786,11 @@ export function OnboardingWizard({
                 </select>
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-sm font-medium text-[#1B1B1E]">Location Preference for Events</label>
+                <label htmlFor="ob-event-loc" className="text-sm font-medium text-[#1B1B1E]">
+                  Location Preference for Events
+                </label>
                 <input
+                  id="ob-event-loc"
                   type="text"
                   value={eventLocationPref}
                   onChange={(e) => setEventLocationPref(e.target.value)}
@@ -460,22 +802,76 @@ export function OnboardingWizard({
           </>
         )}
 
+        {step === 5 && (
+          <>
+            <div className="flex items-start gap-2.5 p-3.5 rounded-lg bg-[#E0F2FE] text-[#0C4A6E] text-xs">
+              <Info className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+              <span>
+                Why we ask about budget &amp; time: Career Guide prioritizes free courses when budget is INR 0 and sizes daily roadmap tasks to fit your real schedule (15–480 mins/day).
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="ob-minutes" className="text-sm font-medium text-[#1B1B1E]">
+                  Daily Study Time Available (minutes/day) *
+                </label>
+                <input
+                  id="ob-minutes"
+                  type="number"
+                  min={15}
+                  max={480}
+                  value={dailyStudyMinutes}
+                  onChange={(e) => setDailyStudyMinutes(Number(e.target.value))}
+                  className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm font-mono tabular-nums"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor="ob-budget" className="text-sm font-medium text-[#1B1B1E]">
+                  Monthly Learning Budget (INR) *
+                </label>
+                <input
+                  id="ob-budget"
+                  type="number"
+                  min={0}
+                  value={monthlyBudgetInr}
+                  onChange={(e) => setMonthlyBudgetInr(Number(e.target.value))}
+                  className="px-3.5 py-2.5 rounded-lg border border-[#C4C6CF] text-sm font-mono tabular-nums"
+                />
+              </div>
+            </div>
+
+            <div className="p-4 rounded-lg bg-[#F5F3F6] text-xs text-[#44474E] space-y-1">
+              <div className="font-semibold text-[#1B1B1E]">Ready to save &amp; personalize</div>
+              <p>
+                Stage: <strong>{educationLevel}</strong>
+                {streamOrMajor ? ` · ${streamOrMajor}` : ''} · Pace:{' '}
+                <strong>{dailyStudyMinutes} mins/day</strong> ·{' '}
+                {monthlyBudgetInr === 0 ? 'Free courses prioritized' : `Budget INR ${monthlyBudgetInr}/mo`}
+              </p>
+            </div>
+          </>
+        )}
+
         {/* Wizard Controls */}
         <div className="flex items-center justify-between pt-4 border-t border-[#E0E2EB]">
           <button
             type="button"
             disabled={step === 1}
-            onClick={() => setStep((s) => Math.max(1, s - 1))}
+            onClick={() => {
+              setError('');
+              setStep((s) => Math.max(1, s - 1));
+            }}
             className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg border border-[#C4C6CF] text-sm font-medium text-[#1B1B1E] hover:bg-[#F5F3F6] disabled:opacity-40 cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" aria-hidden="true" />
             <span>Previous</span>
           </button>
 
-          {step < 4 ? (
+          {step < 5 ? (
             <button
               type="button"
-              onClick={() => setStep((s) => Math.min(4, s + 1))}
+              onClick={handleNextStep}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0F294A] hover:bg-[#1E3A63] text-white text-sm font-medium cursor-pointer"
             >
               <span>Next Step</span>
@@ -489,7 +885,13 @@ export function OnboardingWizard({
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-[#0369A1] hover:bg-[#0C4A6E] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
             >
               <Sparkles className="w-4 h-4" aria-hidden="true" />
-              <span>{interpreting ? 'Generating Profile Summary...' : 'Save & Interpret Profile'}</span>
+              <span>
+                {interpreting
+                  ? 'Generating Profile Summary...'
+                  : saving
+                    ? 'Saving Profile...'
+                    : 'Save & Interpret Profile'}
+              </span>
             </button>
           )}
         </div>
@@ -499,19 +901,43 @@ export function OnboardingWizard({
 }
 
 interface ProfilePageProps {
+  user: User;
   profile: StudentProfile | null;
   onProfileUpdated: (profile: StudentProfile) => void;
   onNavigate: (page: PageId) => void;
 }
 
-export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: ProfilePageProps) {
+export function StudentProfilePage({
+  user,
+  profile,
+  onProfileUpdated,
+  onNavigate,
+}: ProfilePageProps) {
   const [interpreting, setInterpreting] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [savingQuick, setSavingQuick] = useState(false);
   const [dailyMinutes, setDailyMinutes] = useState(profile?.dailyStudyMinutes || 30);
+  const [monthlyBudgetInr, setMonthlyBudgetInr] = useState(profile?.monthlyBudgetInr ?? 0);
   const [longTermGoal, setLongTermGoal] = useState(profile?.longTermGoal || '');
   const [knownSkillsRaw, setKnownSkillsRaw] = useState((profile?.knownSkills || []).join(', '));
   const [statusMsg, setStatusMsg] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!profile) return;
+    setDailyMinutes(profile.dailyStudyMinutes || 30);
+    setMonthlyBudgetInr(profile.monthlyBudgetInr ?? 0);
+    setLongTermGoal(profile.longTermGoal || '');
+    setKnownSkillsRaw((profile.knownSkills || []).join(', '));
+  }, [profile]);
+
+  const initials =
+    user.fullName
+      .split(' ')
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((n) => n[0]?.toUpperCase())
+      .join('') || 'ST';
 
   if (!profile) {
     return (
@@ -531,6 +957,7 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
   async function handleReinterpret() {
     setInterpreting(true);
     setError('');
+    setStatusMsg('');
     try {
       const res = await apiRequest<{ profile: StudentProfile }>('/api/profile/interpret', {
         method: 'POST',
@@ -547,13 +974,29 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
   async function handleQuickSave(e: FormEvent) {
     e.preventDefault();
     setError('');
+    setStatusMsg('');
+    if (!Number.isFinite(dailyMinutes) || dailyMinutes < 15 || dailyMinutes > 480) {
+      setError('Daily study minutes must be between 15 and 480.');
+      return;
+    }
+    if (!Number.isFinite(monthlyBudgetInr) || monthlyBudgetInr < 0 || monthlyBudgetInr > 500000) {
+      setError('Monthly budget must be 0 or a valid positive amount.');
+      return;
+    }
+    if (longTermGoal.trim().length > 160) {
+      setError('Target career goal must be 160 characters or fewer.');
+      return;
+    }
+
+    setSavingQuick(true);
     try {
       const res = await apiRequest<{ profile: StudentProfile }>('/api/profile', {
         method: 'PUT',
         body: JSON.stringify({
           ...profile,
           dailyStudyMinutes: dailyMinutes,
-          longTermGoal,
+          monthlyBudgetInr,
+          longTermGoal: longTermGoal.trim(),
           knownSkills: knownSkillsRaw
             .split(',')
             .map((s) => s.trim())
@@ -565,17 +1008,27 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
       setStatusMsg('Profile changes saved.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to save changes.');
+    } finally {
+      setSavingQuick(false);
     }
   }
 
   return (
     <div className="flex flex-col gap-6">
       <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#C4C6CF]">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1B1B1E]">Student Profile</h1>
-          <p className="text-sm text-[#44474E]">
-            The context Career Guide uses to tailor your career suggestions, roadmap, and mentor advice.
-          </p>
+        <div className="flex items-center gap-3.5">
+          <div
+            aria-label={`${user.fullName} profile badge`}
+            className="w-12 h-12 rounded-full bg-[#0F294A] text-white flex items-center justify-center font-headline text-sm font-bold shrink-0"
+          >
+            {initials}
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-[#1B1B1E]">{user.fullName}</h1>
+            <p className="text-sm text-[#44474E]">
+              {user.email} · Context used to tailor your roadmap and mentor advice.
+            </p>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-2.5">
           <button
@@ -599,7 +1052,7 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
 
       {statusMsg && (
         <div className="p-3 rounded-lg bg-[#D1FAE5] text-[#064E3B] text-sm flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
           <span>{statusMsg}</span>
         </div>
       )}
@@ -663,7 +1116,10 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
             <h2 className="text-base font-semibold text-[#0F294A]">Goals, Time &amp; Skills</h2>
             <button
               type="button"
-              onClick={() => setEditing((v) => !v)}
+              onClick={() => {
+                setError('');
+                setEditing((v) => !v);
+              }}
               className="text-xs font-medium text-[#0369A1] hover:underline cursor-pointer"
             >
               {editing ? 'Cancel' : 'Quick Edit'}
@@ -686,27 +1142,40 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
               <dd className="font-medium text-[#1B1B1E]">{profile.interests.join(', ') || 'None added yet'}</dd>
             </dl>
           ) : (
-            <form onSubmit={handleQuickSave} className="flex flex-col gap-3">
+            <form onSubmit={handleQuickSave} noValidate className="flex flex-col gap-3">
               <label className="text-xs font-medium text-[#44474E]">
                 Target Goal
                 <input
                   type="text"
+                  maxLength={160}
                   value={longTermGoal}
                   onChange={(e) => setLongTermGoal(e.target.value)}
                   className="mt-1 w-full px-3 py-2 rounded-lg border border-[#C4C6CF] text-sm text-[#1B1B1E]"
                 />
               </label>
-              <label className="text-xs font-medium text-[#44474E]">
-                Daily Study Minutes
-                <input
-                  type="number"
-                  min={15}
-                  max={480}
-                  value={dailyMinutes}
-                  onChange={(e) => setDailyMinutes(Number(e.target.value))}
-                  className="mt-1 w-full px-3 py-2 rounded-lg border border-[#C4C6CF] text-sm font-mono text-[#1B1B1E]"
-                />
-              </label>
+              <div className="grid grid-cols-2 gap-3">
+                <label className="text-xs font-medium text-[#44474E]">
+                  Daily Study Minutes (15–480)
+                  <input
+                    type="number"
+                    min={15}
+                    max={480}
+                    value={dailyMinutes}
+                    onChange={(e) => setDailyMinutes(Number(e.target.value))}
+                    className="mt-1 w-full px-3 py-2 rounded-lg border border-[#C4C6CF] text-sm font-mono text-[#1B1B1E]"
+                  />
+                </label>
+                <label className="text-xs font-medium text-[#44474E]">
+                  Monthly Budget (INR)
+                  <input
+                    type="number"
+                    min={0}
+                    value={monthlyBudgetInr}
+                    onChange={(e) => setMonthlyBudgetInr(Number(e.target.value))}
+                    className="mt-1 w-full px-3 py-2 rounded-lg border border-[#C4C6CF] text-sm font-mono text-[#1B1B1E]"
+                  />
+                </label>
+              </div>
               <label className="text-xs font-medium text-[#44474E]">
                 Known Skills (comma-separated)
                 <input
@@ -718,9 +1187,10 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
               </label>
               <button
                 type="submit"
-                className="px-4 py-2 rounded-lg bg-[#0F294A] text-white text-sm font-medium self-start cursor-pointer"
+                disabled={savingQuick}
+                className="px-4 py-2 rounded-lg bg-[#0F294A] text-white text-sm font-medium self-start cursor-pointer disabled:opacity-60"
               >
-                Save Quick Edits
+                {savingQuick ? 'Saving...' : 'Save Quick Edits'}
               </button>
             </form>
           )}
@@ -729,3 +1199,4 @@ export function StudentProfilePage({ profile, onProfileUpdated, onNavigate }: Pr
     </div>
   );
 }
+

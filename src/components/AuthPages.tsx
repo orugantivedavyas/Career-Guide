@@ -10,6 +10,7 @@ interface AuthPagesProps {
   onDemoSignIn: () => void;
   demoLoading: boolean;
   demoError?: string;
+  sessionNotice?: string;
 }
 
 export function AuthPages({
@@ -19,6 +20,7 @@ export function AuthPages({
   onDemoSignIn,
   demoLoading,
   demoError,
+  sessionNotice,
 }: AuthPagesProps) {
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
@@ -39,15 +41,18 @@ export function AuthPages({
     setError('');
     setResetMode(false);
     setResetMessage('');
+    setPreviewResetCode('');
   }, [mode]);
+
+  const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError('');
 
     const cleanEmail = email.trim();
-    if (!cleanEmail || !cleanEmail.includes('@')) {
-      setError('Please enter a valid email address.');
+    if (!cleanEmail || !EMAIL_REGEX.test(cleanEmail)) {
+      setError('Please enter a valid email address (e.g. name@example.com).');
       return;
     }
     if (mode === 'signup') {
@@ -92,14 +97,19 @@ export function AuthPages({
     e.preventDefault();
     setError('');
     setResetMessage('');
+    const clean = resetEmail.trim();
+    if (!clean || !EMAIL_REGEX.test(clean)) {
+      setError('Please enter a valid email address for password reset.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest<{ message: string; previewResetCode?: string }>('/api/auth/request-reset', {
         method: 'POST',
-        body: JSON.stringify({ email: resetEmail }),
+        body: JSON.stringify({ email: clean }),
       });
       setResetMessage(res.message);
-      if (res.previewResetCode) setPreviewResetCode(res.previewResetCode);
+      setPreviewResetCode(res.previewResetCode || '');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not request reset.');
     } finally {
@@ -110,15 +120,32 @@ export function AuthPages({
   async function handleConfirmReset(e: FormEvent) {
     e.preventDefault();
     setError('');
+    const clean = resetEmail.trim();
+    if (!clean || !EMAIL_REGEX.test(clean)) {
+      setError('Please enter a valid account email.');
+      return;
+    }
+    if (!resetCode.trim()) {
+      setError('Please enter your reset code.');
+      return;
+    }
+    if (newPassword.length < 8) {
+      setError('New password must be at least 8 characters long.');
+      return;
+    }
     setLoading(true);
     try {
       const res = await apiRequest<{ message: string }>('/api/auth/confirm-reset', {
         method: 'POST',
-        body: JSON.stringify({ email: resetEmail, resetCode, newPassword }),
+        body: JSON.stringify({ email: clean, resetCode: resetCode.trim(), newPassword }),
       });
       setResetMessage(res.message);
       setResetMode(false);
-      setEmail(resetEmail);
+      setEmail(clean);
+      setPassword('');
+      setResetCode('');
+      setNewPassword('');
+      setPreviewResetCode('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Reset failed.');
     } finally {
@@ -126,7 +153,7 @@ export function AuthPages({
     }
   }
 
-  const displayedError = error || demoError;
+  const displayedError = error || demoError || sessionNotice;
 
   return (
     <div className="min-h-screen bg-[#FAF9FC] flex flex-col justify-center items-center p-6">
@@ -213,6 +240,7 @@ export function AuthPages({
                         type="button"
                         onClick={() => {
                           setResetMode(true);
+                          if (!resetEmail && email.trim()) setResetEmail(email.trim());
                           setError('');
                         }}
                         className="text-xs text-[#0369A1] hover:underline cursor-pointer"
@@ -319,10 +347,13 @@ export function AuthPages({
                 </div>
               )}
 
-              <form onSubmit={handleRequestReset} className="flex flex-col gap-3">
+              <form onSubmit={handleRequestReset} noValidate className="flex flex-col gap-3">
+                <label htmlFor="reset-email" className="text-xs font-medium text-[#1B1B1E]">
+                  Account Email
+                </label>
                 <input
+                  id="reset-email"
                   type="email"
-                  required
                   value={resetEmail}
                   onChange={(e) => setResetEmail(e.target.value)}
                   placeholder="Enter your account email"
@@ -331,25 +362,30 @@ export function AuthPages({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="py-2 px-4 rounded-lg bg-[#0369A1] text-white text-sm font-medium cursor-pointer"
+                  className="py-2 px-4 rounded-lg bg-[#0369A1] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
                 >
-                  Generate Reset Code
+                  {loading ? 'Sending...' : 'Request Reset Code'}
                 </button>
               </form>
 
-              <form onSubmit={handleConfirmReset} className="flex flex-col gap-3 pt-3 border-t border-[#E0E2EB]">
+              <form onSubmit={handleConfirmReset} noValidate className="flex flex-col gap-3 pt-3 border-t border-[#E0E2EB]">
+                <label htmlFor="reset-code" className="text-xs font-medium text-[#1B1B1E]">
+                  Reset Code
+                </label>
                 <input
+                  id="reset-code"
                   type="text"
-                  required
                   value={resetCode}
                   onChange={(e) => setResetCode(e.target.value)}
                   placeholder="Enter reset code"
                   className="px-3.5 py-2 rounded-lg border border-[#C4C6CF] text-sm font-mono"
                 />
+                <label htmlFor="reset-new-password" className="text-xs font-medium text-[#1B1B1E]">
+                  New Password
+                </label>
                 <input
+                  id="reset-new-password"
                   type="password"
-                  required
-                  minLength={8}
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="New password (8+ characters)"
@@ -358,15 +394,18 @@ export function AuthPages({
                 <button
                   type="submit"
                   disabled={loading}
-                  className="py-2 px-4 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer"
+                  className="py-2 px-4 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
                 >
-                  Confirm New Password
+                  {loading ? 'Updating...' : 'Confirm New Password'}
                 </button>
               </form>
 
               <button
                 type="button"
-                onClick={() => setResetMode(false)}
+                onClick={() => {
+                  setResetMode(false);
+                  setError('');
+                }}
                 className="text-sm text-[#0369A1] hover:underline self-start cursor-pointer"
               >
                 Back to sign in
