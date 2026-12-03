@@ -501,7 +501,10 @@ function seedCatalogData(): void {
 function seedDemoStudent(): void {
   const demoEmail = 'aarav.kulkarni@demo.edu';
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(demoEmail) as { id: number } | undefined;
-  if (existing) return;
+  if (existing) {
+    enrichDemoStudentDetails(existing.id);
+    return;
+  }
 
   const passwordHash = hashPassword('DemoStudent123!');
   const userInsert = db
@@ -535,9 +538,9 @@ function seedDemoStudent(): void {
     JSON.stringify(['English', 'Marathi', 'Hindi']),
     JSON.stringify(['Java Basics', 'SQL Basics', 'Beginner Python', 'Git']),
     JSON.stringify(['IntelliJ IDEA', 'VS Code', 'GitHub', 'PostgreSQL']),
-    'CLI Calculator in Java; Mini College Timetable SQL Schema',
+    'CLI Unit Converter in Java; Mini College Timetable SQL Schema',
     'SQLBolt Interactive Track; Git Foundations',
-    'College Coding Club volunteer',
+    'College Coding Club volunteer (weekly peer debugging sessions)',
     'Build a JDBC database project and prepare for summer Java internships',
     'Become a reliable Java Backend Software Developer',
     45,
@@ -643,9 +646,9 @@ function seedDemoStudent(): void {
   `);
 
   const tasks: Array<[number, string, string, string, number, string[], string, string, string, string, string, string, number]> = [
-    [1, 'Phase 1: Foundations Review', 'Verify Java syntax, methods & arrays', 'Review method overloading, arrays, and String handling with small console exercises.', 45, ['Java Basics'], 'Solve 5 array/string exercises without IDE autocomplete errors', 'Helsinki Java MOOC Part 1-3', 'https://java-programming.mooc.fi/', 'completed', 'Completed during Sem 2 lab revision.', '', 1],
-    [1, 'Phase 1: Foundations Review', 'Practice Git branching and GitHub commits', 'Create a repository, commit on a feature branch, and merge cleanly.', 30, ['Git basics'], 'Push a multi-commit repo with a clear README.md', 'Pro Git Book', 'https://git-scm.com/book/en/v2', 'completed', 'Done for college timetable schema repo.', '', 2],
-    [2, 'Phase 2: Core Java & SQL', 'Review Java classes, constructors & encapsulation', 'Understand access modifiers, constructors, and clean class responsibilities.', 45, ['Methods & Arrays'], 'Write a Student and Course class pair with private fields and validation', 'Helsinki Java MOOC Part 4-5', 'https://java-programming.mooc.fi/', 'completed', 'Reviewed constructors and getters/setters.', '', 3],
+    [1, 'Phase 1: Foundations Review', 'Verify Java syntax, methods & arrays', 'Review method overloading, arrays, and String handling with small console exercises.', 45, ['Java Basics'], 'Solve 5 array/string exercises without IDE autocomplete errors', 'Helsinki Java MOOC Part 1-3', 'https://java-programming.mooc.fi/', 'completed', 'Completed during Sem 2 lab revision.', 'https://github.com/aarav-demo/java-syntax-practice', 1],
+    [1, 'Phase 1: Foundations Review', 'Practice Git branching and GitHub commits', 'Create a repository, commit on a feature branch, and merge cleanly.', 30, ['Git basics'], 'Push a multi-commit repo with a clear README.md', 'Pro Git Book', 'https://git-scm.com/book/en/v2', 'completed', 'Done for college timetable schema repo.', 'https://github.com/aarav-demo/timetable-sql', 2],
+    [2, 'Phase 2: Core Java & SQL', 'Review Java classes, constructors & encapsulation', 'Understand access modifiers, constructors, and clean class responsibilities.', 45, ['Methods & Arrays'], 'Write a Student and Course class pair with private fields and validation', 'Helsinki Java MOOC Part 4-5', 'https://java-programming.mooc.fi/', 'completed', 'Reviewed constructors and getters/setters.', 'https://github.com/aarav-demo/cli-unit-converter', 3],
     [2, 'Phase 2: Core Java & SQL', 'Practice Exception Handling (try-catch-finally)', 'Handle checked vs unchecked exceptions and custom validation errors cleanly.', 40, ['Core Java Classes'], 'Build an input validator that handles NumberFormatException and custom InvalidMarksException', 'NPTEL Java Week 6', 'https://nptel.ac.in/', 'in_progress', 'Working on custom exception class today.', '', 4],
     [2, 'Phase 2: Core Java & SQL', 'Write 4 SQL INNER JOIN queries for Student DB schema', 'Practice relational joins, primary/foreign keys, and GROUP BY summaries.', 35, ['SQL Basics'], 'Execute 4 multi-table JOIN queries and verify outputs', 'SQLBolt Interactive', 'https://sqlbolt.com/', 'not_started', '', '', 5],
     [2, 'Phase 2: Core Java & SQL', 'Master Java Collections (ArrayList, HashMap, Set)', 'Choose the right collection for lookup speed, uniqueness, and ordering.', 60, ['Core Java OOP'], 'Refactor a list-search loop to use HashMap lookup', 'Helsinki Java MOOC Part 8-9', 'https://java-programming.mooc.fi/', 'not_started', '', '', 6],
@@ -683,9 +686,10 @@ function seedDemoStudent(): void {
     VALUES (?, ?, ?, ?, ?, ?, ?)
   `);
   const skills: Array<[string, string, string, string, string, string]> = [
-    ['Java Basics (Syntax, Loops, Methods)', 'Language', 'demonstrated', 'https://github.com/aarav-demo/cli-calculator', 'Core syntax foundation required before OOP or frameworks.', 'Java Software Developer'],
+    ['Java Basics (Syntax, Loops, Methods)', 'Language', 'demonstrated', 'https://github.com/aarav-demo/cli-unit-converter', 'Core syntax foundation required before OOP or frameworks.', 'Java Software Developer'],
     ['Git & GitHub Workflows', 'Tooling', 'demonstrated', 'https://github.com/aarav-demo/timetable-sql', 'Essential for collaboration and publishing portfolio projects.', 'Java Software Developer'],
-    ['SQL Basics & Relational Queries', 'Database', 'practised', '', 'Almost every Java backend application reads and writes relational data.', 'Java Software Developer'],
+    ['SQL Basics & Relational Queries', 'Database', 'practised', 'https://github.com/aarav-demo/sqlbolt-queries', 'Almost every Java backend application reads and writes relational data.', 'Java Software Developer'],
+    ['Python Basics (Scripting & Loops)', 'Language', 'practised', '', 'Helpful secondary scripting language for quick automation and data tasks.', 'Java Software Developer'],
     ['OOP & Java Collections', 'Core Java', 'learning', '', 'Used daily to structure domain models and data in memory.', 'Java Software Developer'],
     ['Exception Handling & Debugging', 'Core Java', 'learning', '', 'Prevents silent crashes and improves reliability in real projects.', 'Java Software Developer'],
     ['JDBC Database Connectivity', 'Database', 'not_started', '', 'Bridges Core Java code to SQL databases cleanly.', 'Java Software Developer'],
@@ -696,12 +700,35 @@ function seedDemoStudent(): void {
     insertSkill.run(userId, s[0], s[1], s[2], s[3], s[4], s[5]);
   }
 
-  // Seed saved project, resource, hackathon, and opportunity for Aarav
-  db.prepare(`INSERT INTO student_projects (user_id, project_id, status, completed_milestones_json, notes) VALUES (?, 1, 'completed', '[0,1,2,3]', 'Built during semester break.')`).run(userId);
-  db.prepare(`INSERT INTO student_projects (user_id, project_id, status, completed_milestones_json, notes) VALUES (?, 2, 'in_progress', '[0]', 'Designed SQL tables; starting JDBC DAO next.')`).run(userId);
-  db.prepare(`INSERT INTO saved_resources (user_id, resource_id, completed) VALUES (?, 1, 0), (?, 2, 1), (?, 4, 1)`).run(userId, userId, userId);
-  db.prepare(`INSERT INTO saved_hackathons (user_id, hackathon_id, status, reminder_enabled) VALUES (?, 1, 'preparing', 1), (?, 2, 'saved', 1)`).run(userId, userId);
-  db.prepare(`INSERT INTO applications (user_id, opportunity_id, status, notes) VALUES (?, 1, 'Preparing', 'Polishing JDBC project before applying.'), (?, 2, 'Interested', 'Check 2nd-year eligibility.')`).run(userId, userId);
+  // Seed saved projects, resources, hackathons, and applications for Aarav
+  db.prepare(`
+    INSERT INTO student_projects (user_id, project_id, status, completed_milestones_json, repo_url, notes)
+    VALUES
+      (?, 1, 'completed', '[0,1,2,3]', 'https://github.com/aarav-demo/cli-unit-converter', 'Built during semester break with unit validation and README.'),
+      (?, 2, 'in_progress', '[0,1]', 'https://github.com/aarav-demo/student-record-jdbc', 'Designed normalized SQL tables and DAO classes; wiring JDBC PreparedStatements next.'),
+      (?, 3, 'saved', '[]', '', 'Planned next project after finishing JDBC Student Record CRUD.')
+  `).run(userId, userId, userId);
+
+  db.prepare(`
+    INSERT INTO saved_resources (user_id, resource_id, completed)
+    VALUES (?, 1, 0), (?, 2, 1), (?, 3, 0), (?, 4, 1)
+  `).run(userId, userId, userId, userId);
+
+  db.prepare(`
+    INSERT INTO saved_hackathons (user_id, hackathon_id, status, outcome_notes, reminder_enabled)
+    VALUES
+      (?, 1, 'preparing', 'Formed 4-member CSE team; drafting solution pitch for campus innovation track.', 1),
+      (?, 2, 'saved', 'Reviewing Round 1 DSA & SQL practice problems before registration closes.', 1)
+  `).run(userId, userId);
+
+  db.prepare(`
+    INSERT INTO applications (user_id, opportunity_id, status, notes, applied_date)
+    VALUES
+      (?, 1, 'Preparing', 'Polishing JDBC Student Record project & README before submitting.', ''),
+      (?, 2, 'Interested', 'Check 2nd-year internship eligibility criteria on official portal.', ''),
+      (?, 3, 'Applied', 'Submitted GitHub links and API notes on official careers form; awaiting review.', '2026-11-29'),
+      (?, 4, 'To review', 'Confirm Semester 3 transcript scan requirement before Jan 30 deadline.', '')
+  `).run(userId, userId, userId, userId);
 
   // Seed 7-day study logs
   const insertLog = db.prepare('INSERT INTO study_logs (user_id, log_date, minutes, task_title) VALUES (?, ?, ?, ?)');
@@ -712,7 +739,7 @@ function seedDemoStudent(): void {
     ['2026-11-30', 55, 'OOP encapsulation practice'],
     ['2026-12-01', 45, 'Try-catch introduction'],
     ['2026-12-02', 55, 'Student DB schema draft'],
-    ['2026-12-03', 15, 'Morning Java review'],
+    ['2026-12-03', 30, 'Custom validation exceptions'],
   ];
   for (const l of logEntries) {
     insertLog.run(userId, l[0], l[1], l[2]);
@@ -723,19 +750,139 @@ function seedDemoStudent(): void {
   const insertNotif = db.prepare('INSERT INTO notifications (user_id, title, body, category, is_read) VALUES (?, ?, ?, ?, ?)');
   insertNotif.run(userId, 'Next Phase 2 Milestone Ready', 'Complete Exception Handling to unlock your JDBC Student Record project.', 'milestone', 0);
   insertNotif.run(userId, 'Hackathon Deadline Reminder (Demo)', 'Smart India Hackathon (Sample Edition) closes registration on 22 Dec 2026.', 'deadline', 0);
-  insertNotif.run(userId, 'Weekly Study Summary', 'You logged 285 minutes across 6 active days last week.', 'review', 1);
+  insertNotif.run(userId, 'Application Follow-up Reminder', 'Check your Postman Student Programs application status and attach your updated JDBC repo link to Zoho prep.', 'opportunity', 0);
+  insertNotif.run(userId, 'Weekly Study Summary', 'You logged 315 minutes across 7 active days this week.', 'review', 1);
 
-  // Seed initial mentor conversation
-  const convRes = db
+  // Seed initial mentor conversations
+  const convRes1 = db
     .prepare('INSERT INTO ai_conversations (user_id, title) VALUES (?, ?)')
     .run(userId, 'Phase 2 Java & SQL Study Plan');
-  const convId = Number(convRes.lastInsertRowid);
+  const convId1 = Number(convRes1.lastInsertRowid);
   const insertMsg = db.prepare('INSERT INTO ai_messages (conversation_id, user_id, role, content) VALUES (?, ?, ?, ?)');
-  insertMsg.run(convId, userId, 'user', 'I know Java basics and SQL. What should I learn next with 45 minutes a day?');
+  insertMsg.run(convId1, userId, 'user', 'I know Java basics and SQL. What should I learn next with 45 minutes a day?');
   insertMsg.run(
-    convId,
+    convId1,
     userId,
     'assistant',
     'Looking at your Phase 2 roadmap, you have already completed Java syntax, Git branching, and class/constructor reviews. Your next practical step is **Exception Handling (`try-catch-finally`)**, followed by **4 SQL `INNER JOIN` queries** and **Java Collections (`ArrayList`, `HashMap`)**.\n\n**Today’s 45-minute split:**\n1. **25 mins:** Build a small input validator catching `NumberFormatException`.\n2. **20 mins:** Write 2 `INNER JOIN` queries on your Student DB schema.\n\nFinishing Exception Handling and Collections prepares you directly for your Phase 3 **Student Record Management System (JDBC)** project.'
   );
+
+  const convRes2 = db
+    .prepare('INSERT INTO ai_conversations (user_id, title) VALUES (?, ?)')
+    .run(userId, 'Summer Internship Portfolio Review');
+  const convId2 = Number(convRes2.lastInsertRowid);
+  insertMsg.run(convId2, userId, 'user', 'Is my CLI Unit Converter plus an in-progress JDBC project enough to start applying?');
+  insertMsg.run(
+    convId2,
+    userId,
+    'assistant',
+    'Your CLI Unit Converter shows clean syntax and validation, and finishing the **Student Record Management System (JDBC)** will give you a much stronger database-backed project for **Zoho Corp** and **Razorpay** backend intern roles.\n\nBefore marking Zoho as Applied:\n- Push `schema.sql` and a sample terminal output to your `student-record-jdbc` repo.\n- Document how `PreparedStatement` prevents SQL injection in your README.\n- Keep your Postman application tracked while building.'
+  );
+
+  db.prepare(`INSERT OR REPLACE INTO admin_config (key, value) VALUES ('demo_seed_version', 'v2')`).run();
+}
+
+function enrichDemoStudentDetails(userId: number): void {
+  const ver = db.prepare(`SELECT value FROM admin_config WHERE key = 'demo_seed_version'`).get() as { value: string } | undefined;
+  if (ver?.value === 'v2') return;
+
+  // Backfill repo URLs & project tracking
+  db.prepare(`
+    UPDATE student_projects
+    SET repo_url = 'https://github.com/aarav-demo/cli-unit-converter',
+        notes = 'Built during semester break with unit validation and README.'
+    WHERE user_id = ? AND project_id = 1 AND COALESCE(repo_url, '') = ''
+  `).run(userId);
+
+  db.prepare(`
+    UPDATE student_projects
+    SET completed_milestones_json = '[0,1]',
+        repo_url = 'https://github.com/aarav-demo/student-record-jdbc',
+        notes = 'Designed normalized SQL tables and DAO classes; wiring JDBC PreparedStatements next.'
+    WHERE user_id = ? AND project_id = 2 AND COALESCE(repo_url, '') = ''
+  `).run(userId);
+
+  db.prepare(`
+    INSERT OR IGNORE INTO student_projects (user_id, project_id, status, completed_milestones_json, repo_url, notes)
+    VALUES (?, 3, 'saved', '[]', '', 'Planned next project after finishing JDBC Student Record CRUD.')
+  `).run(userId);
+
+  // Backfill roadmap evidence links on completed tasks
+  db.prepare(`
+    UPDATE roadmap_tasks SET evidence_link = 'https://github.com/aarav-demo/java-syntax-practice'
+    WHERE user_id = ? AND sort_order = 1 AND COALESCE(evidence_link, '') = ''
+  `).run(userId);
+  db.prepare(`
+    UPDATE roadmap_tasks SET evidence_link = 'https://github.com/aarav-demo/timetable-sql'
+    WHERE user_id = ? AND sort_order = 2 AND COALESCE(evidence_link, '') = ''
+  `).run(userId);
+  db.prepare(`
+    UPDATE roadmap_tasks SET evidence_link = 'https://github.com/aarav-demo/cli-unit-converter'
+    WHERE user_id = ? AND sort_order = 3 AND COALESCE(evidence_link, '') = ''
+  `).run(userId);
+
+  // Backfill SQL evidence & Python skill
+  db.prepare(`
+    UPDATE student_skills SET evidence_url = 'https://github.com/aarav-demo/sqlbolt-queries'
+    WHERE user_id = ? AND skill_name = 'SQL Basics & Relational Queries' AND COALESCE(evidence_url, '') = ''
+  `).run(userId);
+  db.prepare(`
+    INSERT OR IGNORE INTO student_skills (user_id, skill_name, category, status, evidence_url, why_it_matters, target_role)
+    VALUES (?, 'Python Basics (Scripting & Loops)', 'Language', 'practised', '', 'Helpful secondary scripting language for quick automation and data tasks.', 'Java Software Developer')
+  `).run(userId);
+
+  // Backfill saved resource #3
+  db.prepare(`INSERT OR IGNORE INTO saved_resources (user_id, resource_id, completed) VALUES (?, 3, 0)`).run(userId);
+
+  // Backfill hackathon prep notes
+  db.prepare(`
+    UPDATE saved_hackathons
+    SET outcome_notes = 'Formed 4-member CSE team; drafting solution pitch for campus innovation track.'
+    WHERE user_id = ? AND hackathon_id = 1 AND COALESCE(outcome_notes, '') = ''
+  `).run(userId);
+  db.prepare(`
+    UPDATE saved_hackathons
+    SET outcome_notes = 'Reviewing Round 1 DSA & SQL practice problems before registration closes.'
+    WHERE user_id = ? AND hackathon_id = 2 AND COALESCE(outcome_notes, '') = ''
+  `).run(userId);
+
+  // Backfill additional tracked applications
+  db.prepare(`
+    INSERT OR IGNORE INTO applications (user_id, opportunity_id, status, notes, applied_date)
+    VALUES
+      (?, 3, 'Applied', 'Submitted GitHub links and API notes on official careers form; awaiting review.', '2026-11-29'),
+      (?, 4, 'To review', 'Confirm Semester 3 transcript scan requirement before Jan 30 deadline.', '')
+  `).run(userId, userId);
+
+  // Backfill extra notification
+  const existingNotif = db
+    .prepare(`SELECT id FROM notifications WHERE user_id = ? AND title = 'Application Follow-up Reminder'`)
+    .get(userId);
+  if (!existingNotif) {
+    db.prepare(`
+      INSERT INTO notifications (user_id, title, body, category, is_read)
+      VALUES (?, 'Application Follow-up Reminder', 'Check your Postman Student Programs application status and attach your updated JDBC repo link to Zoho prep.', 'opportunity', 0)
+    `).run(userId);
+  }
+
+  // Backfill second mentor conversation
+  const existingConv = db
+    .prepare(`SELECT id FROM ai_conversations WHERE user_id = ? AND title = 'Summer Internship Portfolio Review'`)
+    .get(userId);
+  if (!existingConv) {
+    const convRes2 = db
+      .prepare('INSERT INTO ai_conversations (user_id, title) VALUES (?, ?)')
+      .run(userId, 'Summer Internship Portfolio Review');
+    const convId2 = Number(convRes2.lastInsertRowid);
+    const insertMsg = db.prepare('INSERT INTO ai_messages (conversation_id, user_id, role, content) VALUES (?, ?, ?, ?)');
+    insertMsg.run(convId2, userId, 'user', 'Is my CLI Unit Converter plus an in-progress JDBC project enough to start applying?');
+    insertMsg.run(
+      convId2,
+      userId,
+      'assistant',
+      'Your CLI Unit Converter shows clean syntax and validation, and finishing the **Student Record Management System (JDBC)** will give you a much stronger database-backed project for **Zoho Corp** and **Razorpay** backend intern roles.\n\nBefore marking Zoho as Applied:\n- Push `schema.sql` and a sample terminal output to your `student-record-jdbc` repo.\n- Document how `PreparedStatement` prevents SQL injection in your README.\n- Keep your Postman application tracked while building.'
+    );
+  }
+
+  db.prepare(`INSERT OR REPLACE INTO admin_config (key, value) VALUES ('demo_seed_version', 'v2')`).run();
 }
