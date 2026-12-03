@@ -1,0 +1,6 @@
+{
+  "name": "Career Guide",
+  "description": "A personal AI career companion guiding students from career confusion to a realistic education, skills, projects, and opportunity pathway.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

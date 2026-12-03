@@ -1,0 +1,151 @@
+import crypto from 'node:crypto';
+import type { NextFunction, Request, Response } from 'express';
+import { db } from './db.ts';
+import type { UserRole } from '../src/types.ts';
+
+const FALLBACK_SESSION_SECRET = crypto.randomBytes(32).toString('hex');
+
+function getSessionSecret(): string {
+  return process.env.SESSION_SECRET && process.env.SESSION_SECRET.trim().length >= 16
+    ? process.env.SESSION_SECRET.trim()
+    : FALLBACK_SESSION_SECRET;
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, keyHex] = parts;
+  if (!salt || !keyHex) return false;
+  try {
+    const keyBuf = Buffer.from(keyHex, 'hex');
+    const derived = crypto.scryptSync(password, salt, 64);
+    if (keyBuf.length !== derived.length) return false;
+    return crypto.timingSafeEqual(keyBuf, derived);
+  } catch {
+    return false;
+  }
+}
+
+export interface SessionPayload {
+  userId: number;
+  email: string;
+  role: UserRole;
+  exp: number;
+}
+
+export function signSessionToken(userId: number, email: string, role: UserRole): string {
+  const payload: SessionPayload = {
+    userId,
+    email,
+    role,
+    exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto
+    .createHmac('sha256', getSessionSecret())
+    .update(encoded)
+    .digest('base64url');
+  return `${encoded}.${sig}`;
+}
+
+export function verifySessionToken(token: string): SessionPayload | null {
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  if (!encoded || !sig) return null;
+  try {
+    const expectedSig = crypto
+      .createHmac('sha256', getSessionSecret())
+      .update(encoded)
+      .digest('base64url');
+    const sigBuf = Buffer.from(sig);
+    const expBuf = Buffer.from(expectedSig);
+    if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+      return null;
+    }
+    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8')) as SessionPayload;
+    if (!payload.userId || !payload.exp || Date.now() > payload.exp) {
+      return null;
+    }
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+export interface AuthenticatedRequest extends Request {
+  authUser?: {
+    id: number;
+    email: string;
+    fullName: string;
+    role: UserRole;
+  };
+}
+
+export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
+    res.status(401).json({ error: 'Authentication required. Please sign in.' });
+    return;
+  }
+  const token = authHeader.slice('Bearer '.length).trim();
+  const payload = verifySessionToken(token);
+  if (!payload) {
+    res.status(401).json({ error: 'Your session is invalid or expired. Please sign in again.' });
+    return;
+  }
+
+  const row = db
+    .prepare('SELECT id, email, full_name, role FROM users WHERE id = ?')
+    .get(payload.userId) as { id: number; email: string; full_name: string; role: UserRole } | undefined;
+
+  if (!row) {
+    res.status(401).json({ error: 'Account no longer exists.' });
+    return;
+  }
+
+  req.authUser = {
+    id: row.id,
+    email: row.email,
+    fullName: row.full_name,
+    role: row.role,
+  };
+  next();
+}
+
+export function requireAdmin(req: AuthenticatedRequest, res: Response, next: NextFunction) {
+  requireAuth(req, res, () => {
+    if (!req.authUser || req.authUser.role !== 'admin') {
+      res.status(403).json({ error: 'Administrator access required.' });
+      return;
+    }
+    next();
+  });
+}
+
+const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+export function createRateLimiter(maxRequests: number, windowMs: number) {
+  return (req: Request, res: Response, next: NextFunction) => {
+    const key = `${req.ip || 'local'}:${req.path}`;
+    const now = Date.now();
+    const existing = rateBuckets.get(key);
+    if (!existing || now > existing.resetAt) {
+      rateBuckets.set(key, { count: 1, resetAt: now + windowMs });
+      next();
+      return;
+    }
+    if (existing.count >= maxRequests) {
+      res.status(429).json({ error: 'Too many requests. Please wait a moment and try again.' });
+      return;
+    }
+    existing.count += 1;
+    next();
+  };
+}

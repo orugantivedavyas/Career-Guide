@@ -1,0 +1,674 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Progress Dashboard — Pathfinder AI</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'accent': '#0369A1',
+        'accent-container': '#E0F2FE',
+        'on-accent-container': '#0C4A6E',
+        'indigo': '#4338CA',
+        'indigo-container': '#E0E7FF',
+        'on-indigo-container': '#312E81',
+        'violet': '#6D28D9',
+        'violet-container': '#EDE9FE',
+        'on-violet-container': '#4C1D95',
+        'success': '#047857',
+        'success-container': '#D1FAE5',
+        'on-success-container': '#064E3B',
+        'warning': '#B45309',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'light-primary': '#0F294A',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#1E3A63',
+        'light-on-primary-container': '#EBF1FF',
+        'light-secondary': '#565F6E',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#D8E0F2',
+        'light-on-secondary-container': '#141C29',
+        'light-tertiary': '#230F00',
+        'light-on-tertiary': '#FFFFFF',
+        'light-tertiary-container': '#FFEEE1',
+        'light-on-tertiary-container': '#492904',
+        'light-error': '#BA1A1A',
+        'light-on-error': '#FFFFFF',
+        'light-error-container': '#FFDAD6',
+        'light-on-error-container': '#93000A',
+        'light-background': '#FAF9FC',
+        'light-on-background': '#1B1B1E',
+        'light-surface': '#FAF9FC',
+        'light-surface-dim': '#DBD9DD',
+        'light-surface-bright': '#FFFFFF',
+        'light-surface-container-lowest': '#FFFFFF',
+        'light-surface-container-low': '#F5F3F6',
+        'light-surface-container': '#EFEDF1',
+        'light-surface-container-high': '#E9E7EB',
+        'light-surface-container-highest': '#E3E2E5',
+        'light-on-surface': '#1B1B1E',
+        'light-surface-variant': '#E0E2EB',
+        'light-on-surface-variant': '#44474E',
+        'light-outline': '#74777F',
+        'light-outline-variant': '#C4C6CF',
+        'light-inverse-surface': '#2F3033',
+        'light-inverse-on-surface': '#F2F0F3',
+        'light-inverse-primary': '#B0C8F1',
+        'dark-primary': '#B0C8F1',
+        'dark-on-primary': '#183152',
+        'dark-primary-container': '#0F294A',
+        'dark-on-primary-container': '#D5E3FF',
+        'dark-secondary': '#BEC7D9',
+        'dark-on-secondary': '#28313F',
+        'dark-secondary-container': '#3F4756',
+        'dark-on-secondary-container': '#EBF1FF',
+        'dark-tertiary': '#F2BC8B',
+        'dark-on-tertiary': '#492904',
+        'dark-tertiary-container': '#402100',
+        'dark-on-tertiary-container': '#FFDCC0',
+        'dark-error': '#FFB4AB',
+        'dark-on-error': '#690005',
+        'dark-error-container': '#93000A',
+        'dark-on-error-container': '#FFDAD6',
+        'dark-background': '#121316',
+        'dark-on-background': '#E3E2E5',
+        'dark-surface': '#121316',
+        'dark-surface-dim': '#121316',
+        'dark-surface-bright': '#38393C',
+        'dark-surface-container-lowest': '#0D0E11',
+        'dark-surface-container-low': '#1B1B1E',
+        'dark-surface-container': '#1F2022',
+        'dark-surface-container-high': '#292A2D',
+        'dark-surface-container-highest': '#343537',
+        'dark-on-surface': '#E3E2E5',
+        'dark-surface-variant': '#44474E',
+        'dark-on-surface-variant': '#C4C6CF',
+        'dark-outline': '#8E9199',
+        'dark-outline-variant': '#44474E',
+        'dark-inverse-surface': '#E3E2E5',
+        'dark-inverse-on-surface': '#2F3033',
+        'dark-inverse-primary': '#485F83',
+      },
+      borderRadius: {
+        'sm': '4px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '20px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '48px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Mulish"', 'sans-serif'],
+        'headline': ['"Mulish"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Spline Sans Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['40px', { lineHeight: '48px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '38px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-md': ['22px', { lineHeight: '28px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['18px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-sm': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '500' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '220ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&amp;family=Mulish:wght@600;700&amp;family=Spline+Sans+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>.material-symbols-outlined, .material-symbols-rounded, .material-symbols-sharp, .material-icons { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }</style>
+</head>
+<body class="bg-light-surface text-light-on-surface font-body antialiased">
+
+  <div class="min-h-[1024px] flex flex-col md:flex-row bg-light-surface" data-stitch-vh="min-h-[1024px]===min-h-screen">
+
+    <!-- Mobile Top Bar -->
+    <header class="md:hidden flex items-center justify-between px-4 py-3 bg-light-primary text-light-on-primary border-b border-light-primary-container">
+      <div class="flex items-center gap-2.5">
+        <span class="material-symbols-outlined text-[22px] text-light-inverse-primary" aria-hidden="true">explore</span>
+        <span class="font-headline text-title-md text-light-on-primary" data-design-text-token="title-md">Pathfinder AI</span>
+      </div>
+      <button type="button" id="mobile-menu-btn" aria-label="Toggle navigation menu" class="inline-flex items-center justify-center w-9 h-9 rounded text-light-on-primary hover:bg-light-primary-container transition-colors duration-state-change">
+        <span class="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+    </header>
+
+    <!-- Persistent Left Sidebar -->
+    <aside id="sidebar-nav" class="hidden md:flex md:w-60 md:shrink-0 min-h-[1024px] flex-col justify-between bg-light-primary text-light-on-primary p-4" data-stitch-vh="min-h-[1024px]===min-h-screen">
+      <div class="flex flex-col gap-6">
+        <!-- Brand -->
+        <div class="flex items-center gap-2.5 px-2 pt-1">
+          <span class="material-symbols-outlined text-[24px] text-light-inverse-primary" aria-hidden="true">explore</span>
+          <div class="flex flex-col">
+            <span class="font-headline text-title-md text-light-on-primary" data-design-text-token="title-md">Pathfinder AI</span>
+            <span class="font-body text-label-sm text-light-inverse-primary" data-design-text-token="label-sm">Career Companion</span>
+          </div>
+        </div>
+
+        <!-- Primary Navigation -->
+        <nav aria-label="Primary navigation" class="flex flex-col gap-1">
+          <a href="#dashboard" class="flex items-center gap-3 px-3 py-2 rounded bg-accent text-light-on-primary font-body text-label-lg">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">dashboard</span>
+            <span data-design-text-token="label-lg">Dashboard</span>
+          </a>
+          <a href="#career-discovery" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">compass_calibration</span>
+            <span data-design-text-token="label-lg">Career Discovery</span>
+          </a>
+          <a href="#roadmap" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">route</span>
+            <span data-design-text-token="label-lg">My Roadmap</span>
+          </a>
+          <a href="#skill-gap" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">analytics</span>
+            <span data-design-text-token="label-lg">Skill Gap Analyzer</span>
+          </a>
+          <a href="#projects" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code_blocks</span>
+            <span data-design-text-token="label-lg">Projects</span>
+          </a>
+          <a href="#courses" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+            <span data-design-text-token="label-lg">Courses</span>
+          </a>
+          <a href="#hackathons" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">trophy</span>
+            <span data-design-text-token="label-lg">Hackathons</span>
+          </a>
+          <a href="#internships" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">work_outline</span>
+            <span data-design-text-token="label-lg">Internships &amp; Jobs</span>
+          </a>
+          <a href="#mentor" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-lg transition-colors duration-state-change">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">AI Career Mentor</span>
+          </a>
+        </nav>
+      </div>
+
+      <!-- Student Profile Footer -->
+      <div class="flex flex-col gap-3 pt-4 border-t border-light-primary-container">
+        <div class="flex items-center gap-3 px-2">
+          <div class="w-9 h-9 rounded-full bg-accent text-light-on-primary flex items-center justify-center font-headline text-label-lg shrink-0">
+            AK
+          </div>
+          <div class="flex flex-col min-w-0">
+            <span class="font-body text-label-lg text-light-on-primary truncate" data-design-text-token="label-lg">Aarav Kulkarni</span>
+            <span class="font-body text-label-md text-light-inverse-primary truncate" data-design-text-token="label-md">B.Tech CSE • Sem 3</span>
+          </div>
+        </div>
+        <a href="#settings" class="flex items-center gap-3 px-3 py-2 rounded text-light-on-primary-container hover:bg-light-primary-container font-body text-label-md transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px]" aria-hidden="true">settings</span>
+          <span data-design-text-token="label-md">Settings &amp; Profile</span>
+        </a>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <main class="flex-1 min-w-0 p-6 lg:p-8">
+      <div class="max-w-[1280px] mx-auto flex flex-col gap-6">
+
+        <!-- Page Header -->
+        <header class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-4 border-b border-light-outline-variant">
+          <div class="flex flex-col gap-1.5">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <h1 class="font-headline text-headline-lg text-light-on-surface" data-design-text-token="headline-lg">Progress Dashboard</h1>
+              <!-- COMPONENT: badge-status -->
+              <span data-component-id="badge-status" data-component-type="badge" data-component-variant="status" role="status" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-accent-container text-on-accent-container font-body text-label-md">
+                <span data-design-text-token="label-md">Phase 2: Core Skills</span>
+              </span>
+            </div>
+            <p class="font-body text-body-md text-light-on-surface-variant" data-design-text-token="body-md">
+              Career Goal: <strong class="font-semibold text-light-on-surface">Java Software Developer</strong> • 45 mins/day • Free resources prioritized
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3">
+            <!-- COMPONENT: button-secondary -->
+            <button data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant font-body text-label-lg hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-state-change ease-state-change">
+              <span data-design-text-token="label-lg">View Full Roadmap</span>
+            </button>
+
+            <!-- COMPONENT: button-with-icon -->
+            <button id="open-mentor-btn" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" type="button" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded bg-accent text-light-on-primary font-body text-label-lg hover:bg-light-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent transition-colors duration-state-change ease-state-change">
+              <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+              <span data-design-text-token="label-lg">Ask AI Mentor</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Top KPI Grid -->
+        <section aria-label="Key progress metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
+          <!-- KPI 1: Overall Roadmap Progress -->
+          <!-- COMPONENT: card-outlined -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-5 flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <span class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Overall roadmap progress</span>
+              <span class="w-8 h-8 rounded bg-accent-container text-on-accent-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">route</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-2">
+              <div class="flex items-baseline justify-between gap-2">
+                <span id="roadmap-pct" class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">42%</span>
+                <span id="roadmap-tasks-count" class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">11 / 26 tasks</span>
+              </div>
+              <div class="w-full h-2 bg-light-surface-container rounded-full overflow-hidden">
+                <div id="roadmap-bar" class="h-full bg-accent rounded-full transition-colors duration-state-change" style="width: 42%;"></div>
+              </div>
+            </div>
+          </article>
+
+          <!-- KPI 2: Skills Acquired -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-5 flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <span class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Skills acquired</span>
+              <span class="w-8 h-8 rounded bg-success-container text-on-success-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">verified</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-1">
+              <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">6 / 14</span>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Java Basics, Loops, SQL, Git + 2 more</p>
+            </div>
+          </article>
+
+          <!-- KPI 3: Projects Completed -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-5 flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <span class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Projects completed</span>
+              <span class="w-8 h-8 rounded bg-violet-container text-on-violet-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">code_blocks</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-1">
+              <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">2 / 5</span>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Next: Student Management System</p>
+            </div>
+          </article>
+
+          <!-- KPI 4: Courses Completed -->
+          <article data-component-id="card-outlined" data-component-type="card" data-component-variant="outlined" class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-5 flex flex-col justify-between gap-3">
+            <header class="flex items-center justify-between gap-2">
+              <span class="font-body text-label-md text-light-on-surface-variant" data-design-text-token="label-md">Courses completed</span>
+              <span class="w-8 h-8 rounded bg-indigo-container text-on-indigo-container flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[18px]" aria-hidden="true">menu_book</span>
+              </span>
+            </header>
+            <div class="flex flex-col gap-1">
+              <span class="font-headline text-headline-md text-light-on-surface tabular-nums" data-design-text-token="headline-md">3</span>
+              <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">2 free certificates earned</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Middle Section: Daily Learning Tasks (7 cols) + AI Next Action & Weekly Chart (5 cols) -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+          <!-- Left Column: Daily Learning Tasks & Current Phase Milestones -->
+          <div class="lg:col-span-7 flex flex-col gap-6">
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-4">
+              <header class="flex items-center justify-between gap-4">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Today&#39;s learning plan</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Sized for your 45 mins/day schedule</p>
+                </div>
+                <span id="daily-done-badge" class="font-mono text-mono-sm text-accent bg-accent-container px-2.5 py-1 rounded-full tabular-nums" data-design-text-token="mono-sm">1 / 3 done</span>
+              </header>
+
+              <div class="flex flex-col divide-y divide-light-surface-container" id="daily-tasks-list">
+                <label class="flex items-start gap-3 py-3 cursor-pointer hover:bg-light-surface-container-low rounded px-2 transition-colors duration-state-change">
+                  <input type="checkbox" checked class="task-checkbox mt-0.5 rounded border-light-outline-variant text-accent focus:ring-accent">
+                  <div class="flex-1 flex flex-col gap-0.5">
+                    <span class="font-body text-body-md text-light-on-surface line-through opacity-70" data-design-text-token="body-md">Review Java classes, constructors &amp; encapsulation</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Phase 2 • 15 mins • Helsinki Java MOOC (Free)</span>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-3 py-3 cursor-pointer hover:bg-light-surface-container-low rounded px-2 transition-colors duration-state-change">
+                  <input type="checkbox" class="task-checkbox mt-0.5 rounded border-light-outline-variant text-accent focus:ring-accent">
+                  <div class="flex-1 flex flex-col gap-0.5">
+                    <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Practice Exception Handling (try-catch-finally) exercises</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Phase 2 • 20 mins • GeeksforGeeks Java Track</span>
+                  </div>
+                </label>
+
+                <label class="flex items-start gap-3 py-3 cursor-pointer hover:bg-light-surface-container-low rounded px-2 transition-colors duration-state-change">
+                  <input type="checkbox" class="task-checkbox mt-0.5 rounded border-light-outline-variant text-accent focus:ring-accent">
+                  <div class="flex-1 flex flex-col gap-0.5">
+                    <span class="font-body text-body-md text-light-on-surface" data-design-text-token="body-md">Write 4 SQL INNER JOIN queries for Student DB schema</span>
+                    <span class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Phase 2 • 10 mins • SQLBolt Interactive</span>
+                  </div>
+                </label>
+              </div>
+            </article>
+
+            <!-- Phase 2 Skill Gap Snapshot -->
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-4">
+              <header class="flex items-center justify-between gap-4">
+                <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Phase 2 skill readiness</h2>
+                <a href="#skill-gap" class="font-body text-label-md text-accent hover:underline" data-design-text-token="label-md">Open Skill Gap Analyzer</a>
+              </header>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="flex flex-col gap-1.5 p-3 rounded bg-light-surface-container-low">
+                  <div class="flex items-center justify-between">
+                    <span class="font-body text-label-md text-light-on-surface" data-design-text-token="label-md">OOP &amp; Collections</span>
+                    <span class="font-mono text-mono-sm text-accent tabular-nums" data-design-text-token="mono-sm">65%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-light-surface-container-high rounded-full overflow-hidden">
+                    <div class="h-full bg-accent rounded-full" style="width: 65%;"></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1.5 p-3 rounded bg-light-surface-container-low">
+                  <div class="flex items-center justify-between">
+                    <span class="font-body text-label-md text-light-on-surface" data-design-text-token="label-md">SQL &amp; DBMS</span>
+                    <span class="font-mono text-mono-sm text-success tabular-nums" data-design-text-token="mono-sm">80%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-light-surface-container-high rounded-full overflow-hidden">
+                    <div class="h-full bg-success rounded-full" style="width: 80%;"></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1.5 p-3 rounded bg-light-surface-container-low">
+                  <div class="flex items-center justify-between">
+                    <span class="font-body text-label-md text-light-on-surface" data-design-text-token="label-md">Exception Handling</span>
+                    <span class="font-mono text-mono-sm text-warning tabular-nums" data-design-text-token="mono-sm">35%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-light-surface-container-high rounded-full overflow-hidden">
+                    <div class="h-full bg-warning rounded-full" style="width: 35%;"></div>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1.5 p-3 rounded bg-light-surface-container-low">
+                  <div class="flex items-center justify-between">
+                    <span class="font-body text-label-md text-light-on-surface" data-design-text-token="label-md">Git &amp; GitHub</span>
+                    <span class="font-mono text-mono-sm text-violet tabular-nums" data-design-text-token="mono-sm">90%</span>
+                  </div>
+                  <div class="w-full h-1.5 bg-light-surface-container-high rounded-full overflow-hidden">
+                    <div class="h-full bg-violet rounded-full" style="width: 90%;"></div>
+                  </div>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <!-- Right Column: Next Recommended Action & Weekly Progress Chart -->
+          <div class="lg:col-span-5 flex flex-col gap-6">
+            <!-- Next Recommended Action -->
+            <article class="bg-indigo text-light-on-primary rounded-md p-6 flex flex-col gap-4">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[20px] text-indigo-container" aria-hidden="true">auto_awesome</span>
+                  <span class="font-body text-label-md text-indigo-container" data-design-text-token="label-md">Next recommended action</span>
+                </div>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-container text-on-indigo-container font-mono text-mono-sm" data-design-text-token="mono-sm">AI Mentor</span>
+              </header>
+              <div class="flex flex-col gap-1.5">
+                <h2 class="font-headline text-title-lg text-light-on-primary" data-design-text-token="title-lg">Start Exception Handling &amp; Collections</h2>
+                <p class="font-body text-body-sm text-indigo-container text-pretty" data-design-text-token="body-sm">
+                  Because you already know Java basics and SQL, mastering Collections next unlocks your Phase 3 Student Management System project.
+                </p>
+              </div>
+              <div class="flex items-center gap-3 pt-1">
+                <button type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded bg-light-surface-container-lowest text-indigo font-body text-label-lg hover:bg-indigo-container transition-colors duration-state-change">
+                  <span data-design-text-token="label-lg">Start Lesson</span>
+                </button>
+                <button id="mentor-adjust-btn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded text-light-on-primary hover:bg-light-primary-container font-body text-label-md transition-colors duration-state-change">
+                  <span data-design-text-token="label-md">Adjust to 30 mins/day</span>
+                </button>
+              </div>
+            </article>
+
+            <!-- Weekly Progress Report Chart -->
+            <article class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-4">
+              <header class="flex items-center justify-between gap-2">
+                <div class="flex flex-col gap-0.5">
+                  <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Weekly progress report</h2>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">285 mins logged • 6-day streak</p>
+                </div>
+                <!-- COMPONENT: badge-success -->
+                <span data-component-id="badge-success" data-component-type="badge" data-component-variant="success" role="status" class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-md">
+                  <span data-design-text-token="label-md">On Track</span>
+                </span>
+              </header>
+
+              <!-- Clean Bar Chart -->
+              <div class="grid grid-cols-7 gap-2 items-end h-32 pt-4">
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-accent rounded-t-sm" style="height: 75%;" title="45 mins"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">M</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-accent rounded-t-sm" style="height: 85%;" title="50 mins"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">T</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-accent rounded-t-sm" style="height: 60%;" title="35 mins"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">W</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-accent rounded-t-sm" style="height: 90%;" title="55 mins"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">T</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-accent rounded-t-sm" style="height: 75%;" title="45 mins"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">F</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-indigo rounded-t-sm" style="height: 92%;" title="55 mins"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">S</span>
+                </div>
+                <div class="flex flex-col items-center gap-1.5 h-full justify-end">
+                  <div class="w-full max-w-[28px] bg-light-surface-container-high rounded-t-sm" style="height: 20%;" title="Today"></div>
+                  <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">S</span>
+                </div>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <!-- Bottom Section: Upcoming Hackathons & Saved Internships -->
+        <section class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-stretch">
+
+          <!-- Upcoming Hackathons -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-4">
+            <header class="flex items-center justify-between gap-4">
+              <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Upcoming hackathons</h2>
+              <a href="#hackathons" class="font-body text-label-md text-accent hover:underline" data-design-text-token="label-md">Browse all</a>
+            </header>
+
+            <div class="flex flex-col gap-3">
+              <div class="p-4 rounded border border-light-outline-variant flex items-start justify-between gap-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex flex-col gap-1">
+                  <h3 class="font-body text-title-md text-light-on-surface" data-design-text-token="title-md">Smart India Hackathon 2026</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Ministry of Education • Online • Deadline 22 Dec 2026</p>
+                </div>
+                <!-- COMPONENT: badge-warning -->
+                <span data-component-id="badge-warning" data-component-type="badge" data-component-variant="warning" role="status" class="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-body text-label-md">
+                  <span data-design-text-token="label-md">19 days left</span>
+                </span>
+              </div>
+
+              <div class="p-4 rounded border border-light-outline-variant flex items-start justify-between gap-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex flex-col gap-1">
+                  <h3 class="font-body text-title-md text-light-on-surface" data-design-text-token="title-md">Flipkart GRiD 6.0 — Software Track</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Flipkart • Online • Deadline 05 Jan 2027</p>
+                </div>
+                <span class="shrink-0 inline-flex items-center px-2.5 py-0.5 rounded-full bg-accent-container text-on-accent-container font-body text-label-md" data-design-text-token="label-md">Saved</span>
+              </div>
+            </div>
+          </article>
+
+          <!-- Saved Internships -->
+          <article class="h-full bg-light-surface-container-lowest border border-light-outline-variant rounded-md p-6 flex flex-col gap-4">
+            <header class="flex items-center justify-between gap-4">
+              <h2 class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">Saved internships</h2>
+              <a href="#internships" class="font-body text-label-md text-accent hover:underline" data-design-text-token="label-md">Discover more</a>
+            </header>
+
+            <div class="flex flex-col gap-3">
+              <div class="p-4 rounded border border-light-outline-variant flex items-start justify-between gap-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex flex-col gap-1">
+                  <h3 class="font-body text-title-md text-light-on-surface" data-design-text-token="title-md">Software Developer Intern (Java)</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Zoho Corp • Chennai / Hybrid • Verified 01 Dec 2026</p>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-md">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                  <span data-design-text-token="label-md">Official</span>
+                </span>
+              </div>
+
+              <div class="p-4 rounded border border-light-outline-variant flex items-start justify-between gap-3 hover:bg-light-surface-container-low transition-colors duration-state-change">
+                <div class="flex flex-col gap-1">
+                  <h3 class="font-body text-title-md text-light-on-surface" data-design-text-token="title-md">Backend Engineering Intern</h3>
+                  <p class="font-body text-body-sm text-light-on-surface-variant" data-design-text-token="body-sm">Razorpay • Bengaluru • Verified 30 Nov 2026</p>
+                </div>
+                <span class="shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-body text-label-md">
+                  <span class="material-symbols-outlined text-[14px]" aria-hidden="true">verified</span>
+                  <span data-design-text-token="label-md">Official</span>
+                </span>
+              </div>
+            </div>
+          </article>
+        </section>
+
+      </div>
+    </main>
+  </div>
+
+  <!-- Interactive AI Mentor Modal -->
+  <div id="mentor-modal" class="hidden fixed inset-0 z-50 bg-light-on-surface/40 flex items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mentor-modal-title">
+    <div class="bg-light-surface-container-lowest border border-light-outline-variant rounded-md w-full max-w-lg p-6 flex flex-col gap-4">
+      <header class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-[20px] text-accent" aria-hidden="true">auto_awesome</span>
+          <h2 id="mentor-modal-title" class="font-headline text-title-lg text-light-on-surface" data-design-text-token="title-lg">AI Career Mentor</h2>
+        </div>
+        <button id="close-mentor-btn" type="button" aria-label="Close AI Mentor" class="w-8 h-8 rounded flex items-center justify-center text-light-on-surface-variant hover:bg-light-surface-container-low">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </header>
+      <div class="p-3.5 rounded bg-light-surface-container-low font-body text-body-sm text-light-on-surface-variant">
+        Context loaded: <strong class="text-light-on-surface">Aarav Kulkarni</strong> (B.Tech CSE Sem 3, Goal: Java Software Developer, 45 mins/day, knows Java Basics, SQL, Git).
+      </div>
+      <div id="mentor-reply" class="p-4 rounded border border-light-outline-variant font-body text-body-md text-light-on-surface">
+        Ask me to adjust your daily study time, explain why a skill matters, or suggest your next project milestone.
+      </div>
+      <form id="mentor-form" class="flex items-center gap-2">
+        <input id="mentor-input" type="text" placeholder="e.g. I have only 30 minutes daily" class="flex-1 px-3.5 py-2 rounded bg-light-surface-container-lowest border border-light-outline-variant text-light-on-surface font-body text-body-md focus:border-accent focus-visible:ring-2 focus-visible:ring-accent focus:outline-none">
+        <button type="submit" class="px-4 py-2 rounded bg-light-primary text-light-on-primary font-body text-label-lg hover:bg-light-primary-container transition-colors duration-state-change">
+          <span data-design-text-token="label-lg">Send</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const mobileBtn = document.getElementById('mobile-menu-btn');
+      const sidebar = document.getElementById('sidebar-nav');
+      if (mobileBtn && sidebar) {
+        mobileBtn.addEventListener('click', function () {
+          sidebar.classList.toggle('hidden');
+          sidebar.classList.toggle('flex');
+        });
+      }
+
+      const checkboxes = document.querySelectorAll('.task-checkbox');
+      const dailyBadge = document.getElementById('daily-done-badge');
+      const roadmapPct = document.getElementById('roadmap-pct');
+      const roadmapTasks = document.getElementById('roadmap-tasks-count');
+      const roadmapBar = document.getElementById('roadmap-bar');
+
+      function updateProgress() {
+        let done = 0;
+        checkboxes.forEach(function (cb) {
+          const textEl = cb.parentElement.querySelector('span[data-design-text-token="body-md"]');
+          if (cb.checked) {
+            done++;
+            if (textEl) textEl.classList.add('line-through', 'opacity-70');
+          } else {
+            if (textEl) textEl.classList.remove('line-through', 'opacity-70');
+          }
+        });
+        if (dailyBadge) dailyBadge.textContent = done + ' / ' + checkboxes.length + ' done';
+        const totalCompleted = 10 + done;
+        const pct = Math.round((totalCompleted / 26) * 100);
+        if (roadmapPct) roadmapPct.textContent = pct + '%';
+        if (roadmapTasks) roadmapTasks.textContent = totalCompleted + ' / 26 tasks';
+        if (roadmapBar) roadmapBar.style.width = pct + '%';
+      }
+
+      checkboxes.forEach(function (cb) {
+        cb.addEventListener('change', updateProgress);
+      });
+
+      const modal = document.getElementById('mentor-modal');
+      const openBtn = document.getElementById('open-mentor-btn');
+      const adjustBtn = document.getElementById('mentor-adjust-btn');
+      const closeBtn = document.getElementById('close-mentor-btn');
+      const mentorForm = document.getElementById('mentor-form');
+      const mentorInput = document.getElementById('mentor-input');
+      const mentorReply = document.getElementById('mentor-reply');
+
+      function openMentor(preset) {
+        if (modal) modal.classList.remove('hidden');
+        if (preset && mentorReply) {
+          mentorReply.textContent = 'Updated your Phase 2 plan for 30 mins/day: Focus on 1 Exception Handling exercise (15 mins) + 2 SQL JOIN queries (15 mins) today. Your Student Management System project shifts by 4 days.';
+        }
+      }
+      if (openBtn) openBtn.addEventListener('click', function () { openMentor(false); });
+      if (adjustBtn) adjustBtn.addEventListener('click', function () { openMentor(true); });
+      if (closeBtn && modal) closeBtn.addEventListener('click', function () { modal.classList.add('hidden'); });
+      if (mentorForm && mentorInput && mentorReply) {
+        mentorForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const q = mentorInput.value.trim();
+          if (!q) return;
+          mentorReply.textContent = 'Based on your Java Basics & SQL progress: prioritize Exception Handling and Collections this week, then build the Student Management System using JDBC to bridge into Phase 3.';
+          mentorInput.value = '';
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>
