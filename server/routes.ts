@@ -176,7 +176,7 @@ apiRouter.post('/auth/register', authLimiter, (req, res) => {
     'milestone'
   );
 
-  const token = signSessionToken(userId, cleanEmail, 'student');
+  const token = signSessionToken(userId, cleanEmail, 'student', cleanName);
   setSessionCookie(req, res, token);
   res.status(201).json({
     token,
@@ -205,7 +205,7 @@ apiRouter.post('/auth/login', authLimiter, (req, res) => {
     return;
   }
 
-  const token = signSessionToken(user.id, user.email, user.role);
+  const token = signSessionToken(user.id, user.email, user.role, user.full_name);
   setSessionCookie(req, res, token);
   res.json({
     token,
@@ -231,7 +231,7 @@ apiRouter.post('/auth/demo-login', authLimiter, (req, res) => {
     return;
   }
 
-  const token = signSessionToken(user.id, user.email, user.role);
+  const token = signSessionToken(user.id, user.email, user.role, user.full_name);
   setSessionCookie(req, res, token);
   res.json({
     token,
@@ -364,7 +364,7 @@ apiRouter.post('/admin/claim-or-verify', requireAuth, authLimiter, (req: Authent
   }
 
   db.prepare("UPDATE users SET role = 'admin' WHERE id = ?").run(req.authUser!.id);
-  const token = signSessionToken(req.authUser!.id, req.authUser!.email, 'admin');
+  const token = signSessionToken(req.authUser!.id, req.authUser!.email, 'admin', req.authUser!.fullName);
   setSessionCookie(req, res, token);
   res.json({
     token,
@@ -492,32 +492,36 @@ apiRouter.post('/profile/interpret', requireAuth, aiLimiter, async (req: Authent
   }
 });
 
-// ---------- CAREER DISCOVERY & COMPARISON ----------
-apiRouter.get('/careers', requireAuth, (req: AuthenticatedRequest, res) => {
+function getCareerDirectionsForUser(userId: number) {
   const rows = db
     .prepare('SELECT * FROM career_directions WHERE user_id = ? ORDER BY is_selected DESC, id ASC')
-    .all(req.authUser!.id) as Array<Record<string, unknown>>;
+    .all(userId) as Array<Record<string, unknown>>;
 
+  return rows.map((r) => ({
+    id: Number(r.id),
+    userId: Number(r.user_id),
+    title: String(r.title),
+    shortDescription: String(r.short_description),
+    fitReason: String(r.fit_reason),
+    requiredEducation: String(r.required_education),
+    coreSkills: parseJsonArray(r.core_skills_json as string),
+    entryRoles: parseJsonArray(r.entry_roles_json as string),
+    sampleProjects: parseJsonArray(r.sample_projects_json as string),
+    studyRoutes: parseJsonArray(r.study_routes_json as string),
+    estimatedEffort: String(r.estimated_effort),
+    challengesTradeoffs: String(r.challenges_tradeoffs),
+    uncertaintiesToVerify: String(r.uncertainties_to_verify),
+    adjacentOptions: parseJsonArray(r.adjacent_options_json as string),
+    lowRiskExperiments: parseJsonArray(r.low_risk_experiments_json as string),
+    isSelected: Boolean(r.is_selected),
+    createdAt: String(r.created_at),
+  }));
+}
+
+// ---------- CAREER DISCOVERY & COMPARISON ----------
+apiRouter.get('/careers', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({
-    directions: rows.map((r) => ({
-      id: Number(r.id),
-      userId: Number(r.user_id),
-      title: String(r.title),
-      shortDescription: String(r.short_description),
-      fitReason: String(r.fit_reason),
-      requiredEducation: String(r.required_education),
-      coreSkills: parseJsonArray(r.core_skills_json as string),
-      entryRoles: parseJsonArray(r.entry_roles_json as string),
-      sampleProjects: parseJsonArray(r.sample_projects_json as string),
-      studyRoutes: parseJsonArray(r.study_routes_json as string),
-      estimatedEffort: String(r.estimated_effort),
-      challengesTradeoffs: String(r.challenges_tradeoffs),
-      uncertaintiesToVerify: String(r.uncertainties_to_verify),
-      adjacentOptions: parseJsonArray(r.adjacent_options_json as string),
-      lowRiskExperiments: parseJsonArray(r.low_risk_experiments_json as string),
-      isSelected: Boolean(r.is_selected),
-      createdAt: String(r.created_at),
-    })),
+    directions: getCareerDirectionsForUser(req.authUser!.id),
   });
 });
 
@@ -792,23 +796,27 @@ apiRouter.patch('/roadmap/schedule', requireAuth, (req: AuthenticatedRequest, re
   res.json({ roadmap: getActiveRoadmapForUser(userId), dailyMinutes });
 });
 
-// ---------- SKILL GAP ANALYSER ----------
-apiRouter.get('/skills', requireAuth, (req: AuthenticatedRequest, res) => {
+function getSkillsForUser(userId: number) {
   const rows = db
     .prepare('SELECT * FROM student_skills WHERE user_id = ? ORDER BY id ASC')
-    .all(req.authUser!.id) as Array<Record<string, unknown>>;
+    .all(userId) as Array<Record<string, unknown>>;
+  return rows.map((r) => ({
+    id: Number(r.id),
+    userId: Number(r.user_id),
+    skillName: String(r.skill_name),
+    category: String(r.category),
+    status: String(r.status) as SkillStatus,
+    evidenceUrl: String(r.evidence_url || ''),
+    whyItMatters: String(r.why_it_matters || ''),
+    targetRole: String(r.target_role || ''),
+    updatedAt: String(r.updated_at),
+  }));
+}
+
+// ---------- SKILL GAP ANALYSER ----------
+apiRouter.get('/skills', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({
-    skills: rows.map((r) => ({
-      id: Number(r.id),
-      userId: Number(r.user_id),
-      skillName: String(r.skill_name),
-      category: String(r.category),
-      status: String(r.status) as SkillStatus,
-      evidenceUrl: String(r.evidence_url || ''),
-      whyItMatters: String(r.why_it_matters || ''),
-      targetRole: String(r.target_role || ''),
-      updatedAt: String(r.updated_at),
-    })),
+    skills: getSkillsForUser(req.authUser!.id),
   });
 });
 
@@ -929,41 +937,44 @@ apiRouter.post('/skills/analyze', requireAuth, aiLimiter, async (req: Authentica
   }
 });
 
-// ---------- PROJECTS ----------
-apiRouter.get('/projects', requireAuth, (req: AuthenticatedRequest, res) => {
-  const userId = req.authUser!.id;
+function getProjectsForUser(userId: number) {
   const rows = db.prepare('SELECT * FROM projects ORDER BY id ASC').all() as Array<Record<string, unknown>>;
   const userRows = db
     .prepare('SELECT * FROM student_projects WHERE user_id = ?')
     .all(userId) as Array<Record<string, unknown>>;
   const byProjectId = new Map(userRows.map((u) => [Number(u.project_id), u]));
 
+  return rows.map((p) => {
+    const sp = byProjectId.get(Number(p.id));
+    return {
+      id: Number(p.id),
+      title: String(p.title),
+      problemStatement: String(p.problem_statement),
+      description: String(p.description),
+      whyUseful: String(p.why_useful),
+      prerequisites: parseJsonArray(p.prerequisites_json as string),
+      technologies: parseJsonArray(p.technologies_json as string),
+      difficulty: String(p.difficulty) as 'Beginner' | 'Intermediate' | 'Advanced',
+      estimatedHours: Number(p.estimated_hours),
+      milestones: parseJsonArray(p.milestones_json as string),
+      deliverables: parseJsonArray(p.deliverables_json as string),
+      testingTips: String(p.testing_tips),
+      githubGuidance: String(p.github_guidance),
+      extensions: parseJsonArray(p.extensions_json as string),
+      targetCareer: String(p.target_career),
+      isDemo: Boolean(p.is_demo),
+      studentStatus: sp ? (String(sp.status) as 'saved' | 'in_progress' | 'completed') : null,
+      completedMilestones: sp ? parseJsonNumberArray(sp.completed_milestones_json as string) : [],
+      repoUrl: sp ? String(sp.repo_url || '') : '',
+      notes: sp ? String(sp.notes || '') : '',
+    };
+  });
+}
+
+// ---------- PROJECTS ----------
+apiRouter.get('/projects', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({
-    projects: rows.map((p) => {
-      const sp = byProjectId.get(Number(p.id));
-      return {
-        id: Number(p.id),
-        title: String(p.title),
-        problemStatement: String(p.problem_statement),
-        description: String(p.description),
-        whyUseful: String(p.why_useful),
-        prerequisites: parseJsonArray(p.prerequisites_json as string),
-        technologies: parseJsonArray(p.technologies_json as string),
-        difficulty: String(p.difficulty) as 'Beginner' | 'Intermediate' | 'Advanced',
-        estimatedHours: Number(p.estimated_hours),
-        milestones: parseJsonArray(p.milestones_json as string),
-        deliverables: parseJsonArray(p.deliverables_json as string),
-        testingTips: String(p.testing_tips),
-        githubGuidance: String(p.github_guidance),
-        extensions: parseJsonArray(p.extensions_json as string),
-        targetCareer: String(p.target_career),
-        isDemo: Boolean(p.is_demo),
-        studentStatus: sp ? (String(sp.status) as 'saved' | 'in_progress' | 'completed') : null,
-        completedMilestones: sp ? parseJsonNumberArray(sp.completed_milestones_json as string) : [],
-        repoUrl: sp ? String(sp.repo_url || '') : '',
-        notes: sp ? String(sp.notes || '') : '',
-      };
-    }),
+    projects: getProjectsForUser(req.authUser!.id),
   });
 });
 
@@ -1009,9 +1020,7 @@ apiRouter.post('/projects/:projectId/track', requireAuth, (req: AuthenticatedReq
   res.json({ ok: true });
 });
 
-// ---------- LEARNING RESOURCES ----------
-apiRouter.get('/resources', requireAuth, (req: AuthenticatedRequest, res) => {
-  const userId = req.authUser!.id;
+function getResourcesForUser(userId: number) {
   const rows = db
     .prepare('SELECT * FROM learning_resources WHERE is_outdated = 0 ORDER BY id ASC')
     .all() as Array<Record<string, unknown>>;
@@ -1020,29 +1029,34 @@ apiRouter.get('/resources', requireAuth, (req: AuthenticatedRequest, res) => {
     .all(userId) as Array<{ resource_id: number; completed: number }>;
   const savedMap = new Map(saved.map((s) => [s.resource_id, Boolean(s.completed)]));
 
+  return rows.map((r) => ({
+    id: Number(r.id),
+    title: String(r.title),
+    provider: String(r.provider),
+    resourceType: String(r.resource_type),
+    skillsCovered: parseJsonArray(r.skills_covered_json as string),
+    level: String(r.level),
+    durationText: String(r.duration_text),
+    priceText: String(r.price_text),
+    isFreeContent: Boolean(r.is_free_content),
+    hasCertificate: Boolean(r.has_certificate),
+    certificateFree: r.certificate_free === null ? null : Boolean(r.certificate_free),
+    language: String(r.language),
+    officialUrl: String(r.official_url),
+    lastChecked: String(r.last_checked),
+    targetCareer: String(r.target_career),
+    isFlagged: Boolean(r.is_flagged),
+    isOutdated: Boolean(r.is_outdated),
+    isDemo: Boolean(r.is_demo),
+    isSaved: savedMap.has(Number(r.id)),
+    isCompleted: savedMap.get(Number(r.id)) ?? false,
+  }));
+}
+
+// ---------- LEARNING RESOURCES ----------
+apiRouter.get('/resources', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({
-    resources: rows.map((r) => ({
-      id: Number(r.id),
-      title: String(r.title),
-      provider: String(r.provider),
-      resourceType: String(r.resource_type),
-      skillsCovered: parseJsonArray(r.skills_covered_json as string),
-      level: String(r.level),
-      durationText: String(r.duration_text),
-      priceText: String(r.price_text),
-      isFreeContent: Boolean(r.is_free_content),
-      hasCertificate: Boolean(r.has_certificate),
-      certificateFree: r.certificate_free === null ? null : Boolean(r.certificate_free),
-      language: String(r.language),
-      officialUrl: String(r.official_url),
-      lastChecked: String(r.last_checked),
-      targetCareer: String(r.target_career),
-      isFlagged: Boolean(r.is_flagged),
-      isOutdated: Boolean(r.is_outdated),
-      isDemo: Boolean(r.is_demo),
-      isSaved: savedMap.has(Number(r.id)),
-      isCompleted: savedMap.get(Number(r.id)) ?? false,
-    })),
+    resources: getResourcesForUser(req.authUser!.id),
   });
 });
 
@@ -1063,9 +1077,7 @@ apiRouter.post('/resources/:id/save', requireAuth, (req: AuthenticatedRequest, r
   res.json({ ok: true });
 });
 
-// ---------- HACKATHONS ----------
-apiRouter.get('/hackathons', requireAuth, (req: AuthenticatedRequest, res) => {
-  const userId = req.authUser!.id;
+function getHackathonsForUser(userId: number) {
   const rows = db
     .prepare('SELECT * FROM hackathons WHERE is_outdated = 0 ORDER BY registration_deadline ASC')
     .all() as Array<Record<string, unknown>>;
@@ -1074,29 +1086,34 @@ apiRouter.get('/hackathons', requireAuth, (req: AuthenticatedRequest, res) => {
     .all(userId) as Array<Record<string, unknown>>;
   const savedMap = new Map(saved.map((s) => [Number(s.hackathon_id), s]));
 
+  return rows.map((h) => {
+    const sh = savedMap.get(Number(h.id));
+    return {
+      id: Number(h.id),
+      name: String(h.name),
+      organizer: String(h.organizer),
+      description: String(h.description),
+      eligibility: String(h.eligibility),
+      requiredSkills: parseJsonArray(h.required_skills_json as string),
+      registrationDeadline: String(h.registration_deadline),
+      eventDate: String(h.event_date),
+      format: String(h.format) as 'Online' | 'Offline' | 'Hybrid',
+      location: String(h.location),
+      officialUrl: String(h.official_url),
+      lastVerified: String(h.last_verified),
+      isDemo: Boolean(h.is_demo),
+      isOutdated: Boolean(h.is_outdated),
+      savedStatus: sh ? (String(sh.status) as 'saved' | 'preparing' | 'participated' | 'completed') : null,
+      outcomeNotes: sh ? String(sh.outcome_notes || '') : '',
+      reminderEnabled: sh ? Boolean(sh.reminder_enabled) : false,
+    };
+  });
+}
+
+// ---------- HACKATHONS ----------
+apiRouter.get('/hackathons', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({
-    hackathons: rows.map((h) => {
-      const sh = savedMap.get(Number(h.id));
-      return {
-        id: Number(h.id),
-        name: String(h.name),
-        organizer: String(h.organizer),
-        description: String(h.description),
-        eligibility: String(h.eligibility),
-        requiredSkills: parseJsonArray(h.required_skills_json as string),
-        registrationDeadline: String(h.registration_deadline),
-        eventDate: String(h.event_date),
-        format: String(h.format) as 'Online' | 'Offline' | 'Hybrid',
-        location: String(h.location),
-        officialUrl: String(h.official_url),
-        lastVerified: String(h.last_verified),
-        isDemo: Boolean(h.is_demo),
-        isOutdated: Boolean(h.is_outdated),
-        savedStatus: sh ? (String(sh.status) as 'saved' | 'preparing' | 'participated' | 'completed') : null,
-        outcomeNotes: sh ? String(sh.outcome_notes || '') : '',
-        reminderEnabled: sh ? Boolean(sh.reminder_enabled) : false,
-      };
-    }),
+    hackathons: getHackathonsForUser(req.authUser!.id),
   });
 });
 
@@ -1122,9 +1139,7 @@ apiRouter.post('/hackathons/:id/save', requireAuth, (req: AuthenticatedRequest, 
   res.json({ ok: true });
 });
 
-// ---------- OPPORTUNITIES & APPLICATION TRACKER ----------
-apiRouter.get('/opportunities', requireAuth, (req: AuthenticatedRequest, res) => {
-  const userId = req.authUser!.id;
+function getOpportunitiesForUser(userId: number) {
   const profile = getProfileRow(userId);
   const knownLower = new Set((profile?.knownSkills || []).map((s) => s.toLowerCase()));
 
@@ -1136,43 +1151,48 @@ apiRouter.get('/opportunities', requireAuth, (req: AuthenticatedRequest, res) =>
     .all(userId) as Array<Record<string, unknown>>;
   const appMap = new Map(apps.map((a) => [Number(a.opportunity_id), a]));
 
+  return rows.map((o) => {
+    const reqSkills = parseJsonArray(o.required_skills_json as string);
+    const matched = reqSkills.filter((sk) =>
+      Array.from(knownLower).some((k) => k.includes(sk.toLowerCase()) || sk.toLowerCase().includes(k))
+    );
+    const app = appMap.get(Number(o.id));
+    return {
+      id: Number(o.id),
+      company: String(o.company),
+      roleTitle: String(o.role_title),
+      description: String(o.description),
+      requiredSkills: reqSkills,
+      preferredSkills: parseJsonArray(o.preferred_skills_json as string),
+      educationReq: String(o.education_req),
+      experienceReq: String(o.experience_req),
+      compensationStatus: String(o.compensation_status) as 'Paid' | 'Unpaid' | 'Not disclosed',
+      compensationText: String(o.compensation_text),
+      location: String(o.location),
+      workMode: String(o.work_mode) as 'Remote' | 'Hybrid' | 'Onsite',
+      deadline: String(o.deadline),
+      officialUrl: String(o.official_url),
+      sourceName: String(o.source_name),
+      isThirdParty: Boolean(o.is_third_party),
+      lastVerified: String(o.last_verified),
+      targetCareer: String(o.target_career),
+      isDemo: Boolean(o.is_demo),
+      isOutdated: Boolean(o.is_outdated),
+      applicationStatus: app ? (String(app.status) as ApplicationStatus) : null,
+      applicationNotes: app ? String(app.notes || '') : '',
+      appliedDate: app ? String(app.applied_date || '') : '',
+      matchReason:
+        matched.length > 0
+          ? `Matches your skills: ${matched.join(', ')}`
+          : `Aligns with ${String(o.target_career)} pathway — verify eligibility on official page`,
+    };
+  });
+}
+
+// ---------- OPPORTUNITIES & APPLICATION TRACKER ----------
+apiRouter.get('/opportunities', requireAuth, (req: AuthenticatedRequest, res) => {
   res.json({
-    opportunities: rows.map((o) => {
-      const reqSkills = parseJsonArray(o.required_skills_json as string);
-      const matched = reqSkills.filter((sk) =>
-        Array.from(knownLower).some((k) => k.includes(sk.toLowerCase()) || sk.toLowerCase().includes(k))
-      );
-      const app = appMap.get(Number(o.id));
-      return {
-        id: Number(o.id),
-        company: String(o.company),
-        roleTitle: String(o.role_title),
-        description: String(o.description),
-        requiredSkills: reqSkills,
-        preferredSkills: parseJsonArray(o.preferred_skills_json as string),
-        educationReq: String(o.education_req),
-        experienceReq: String(o.experience_req),
-        compensationStatus: String(o.compensation_status) as 'Paid' | 'Unpaid' | 'Not disclosed',
-        compensationText: String(o.compensation_text),
-        location: String(o.location),
-        workMode: String(o.work_mode) as 'Remote' | 'Hybrid' | 'Onsite',
-        deadline: String(o.deadline),
-        officialUrl: String(o.official_url),
-        sourceName: String(o.source_name),
-        isThirdParty: Boolean(o.is_third_party),
-        lastVerified: String(o.last_verified),
-        targetCareer: String(o.target_career),
-        isDemo: Boolean(o.is_demo),
-        isOutdated: Boolean(o.is_outdated),
-        applicationStatus: app ? (String(app.status) as ApplicationStatus) : null,
-        applicationNotes: app ? String(app.notes || '') : '',
-        appliedDate: app ? String(app.applied_date || '') : '',
-        matchReason:
-          matched.length > 0
-            ? `Matches your skills: ${matched.join(', ')}`
-            : `Aligns with ${String(o.target_career)} pathway — verify eligibility on official page`,
-      };
-    }),
+    opportunities: getOpportunitiesForUser(req.authUser!.id),
   });
 });
 
@@ -1333,9 +1353,7 @@ apiRouter.post('/mentor/chat', requireAuth, aiLimiter, async (req: Authenticated
   }
 });
 
-// ---------- DASHBOARD SUMMARY & STUDY LOGS ----------
-apiRouter.get('/dashboard', requireAuth, (req: AuthenticatedRequest, res) => {
-  const userId = req.authUser!.id;
+function getDashboardDataForUser(userId: number) {
   const profile = getProfileRow(userId);
   const roadmap = getActiveRoadmapForUser(userId);
   const skills = db
@@ -1353,7 +1371,7 @@ apiRouter.get('/dashboard', requireAuth, (req: AuthenticatedRequest, res) => {
     .prepare('SELECT * FROM study_logs WHERE user_id = ? ORDER BY log_date DESC LIMIT 14')
     .all(userId) as Array<Record<string, unknown>>;
 
-  res.json({
+  return {
     profile,
     roadmap,
     skillsCount: skills.length,
@@ -1369,12 +1387,10 @@ apiRouter.get('/dashboard', requireAuth, (req: AuthenticatedRequest, res) => {
       taskTitle: String(l.task_title || ''),
       createdAt: String(l.created_at),
     })),
-  });
-});
+  };
+}
 
-// ---------- NOTIFICATIONS & PRIVACY SETTINGS ----------
-apiRouter.get('/notifications', requireAuth, (req: AuthenticatedRequest, res) => {
-  const userId = req.authUser!.id;
+function getNotificationsDataForUser(userId: number) {
   const items = db
     .prepare('SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC')
     .all(userId) as Array<Record<string, unknown>>;
@@ -1382,7 +1398,7 @@ apiRouter.get('/notifications', requireAuth, (req: AuthenticatedRequest, res) =>
     .prepare('SELECT * FROM notification_preferences WHERE user_id = ?')
     .get(userId) as Record<string, unknown> | undefined;
 
-  res.json({
+  return {
     notifications: items.map((n) => ({
       id: Number(n.id),
       userId: Number(n.user_id),
@@ -1409,7 +1425,32 @@ apiRouter.get('/notifications', requireAuth, (req: AuthenticatedRequest, res) =>
           quietStart: '22:00',
           quietEnd: '07:00',
         },
+  };
+}
+
+// ---------- CONSOLIDATED WORKSPACE ----------
+apiRouter.get('/workspace', requireAuth, (req: AuthenticatedRequest, res) => {
+  const userId = req.authUser!.id;
+  res.json({
+    ...getDashboardDataForUser(userId),
+    directions: getCareerDirectionsForUser(userId),
+    skills: getSkillsForUser(userId),
+    projects: getProjectsForUser(userId),
+    resources: getResourcesForUser(userId),
+    hackathons: getHackathonsForUser(userId),
+    opportunities: getOpportunitiesForUser(userId),
+    ...getNotificationsDataForUser(userId),
   });
+});
+
+// ---------- DASHBOARD SUMMARY & STUDY LOGS ----------
+apiRouter.get('/dashboard', requireAuth, (req: AuthenticatedRequest, res) => {
+  res.json(getDashboardDataForUser(req.authUser!.id));
+});
+
+// ---------- NOTIFICATIONS & PRIVACY SETTINGS ----------
+apiRouter.get('/notifications', requireAuth, (req: AuthenticatedRequest, res) => {
+  res.json(getNotificationsDataForUser(req.authUser!.id));
 });
 
 apiRouter.patch('/notifications/:id/read', requireAuth, (req: AuthenticatedRequest, res) => {
@@ -1480,6 +1521,7 @@ apiRouter.delete('/account', requireAuth, (req: AuthenticatedRequest, res) => {
     return;
   }
   db.prepare('DELETE FROM users WHERE id = ?').run(userId);
+  clearSessionCookie(req, res);
   res.json({ ok: true });
 });
 

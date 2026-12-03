@@ -244,50 +244,37 @@ export default function App() {
   const loadWorkspaceData = useCallback(async () => {
     setLoadingWorkspace(true);
     try {
-      const [
-        dashRes,
-        careersRes,
-        skillsRes,
-        projectsRes,
-        resourcesRes,
-        hackRes,
-        oppRes,
-        notifRes,
-      ] = await Promise.all([
-        apiRequest<{
-          profile: StudentProfile | null;
-          roadmap: Roadmap | null;
-          completedProjectsCount: number;
-          totalTrackedProjectsCount: number;
-          completedCoursesCount: number;
-          studyLogs: StudyLog[];
-        }>('/api/dashboard'),
-        apiRequest<{ directions: CareerDirection[] }>('/api/careers'),
-        apiRequest<{ skills: StudentSkill[] }>('/api/skills'),
-        apiRequest<{ projects: ProjectItem[] }>('/api/projects'),
-        apiRequest<{ resources: LearningResource[] }>('/api/resources'),
-        apiRequest<{ hackathons: HackathonItem[] }>('/api/hackathons'),
-        apiRequest<{ opportunities: OpportunityItem[] }>('/api/opportunities'),
-        apiRequest<{
-          notifications: NotificationItem[];
-          preferences: NotificationPreferences;
-        }>('/api/notifications'),
-      ]);
+      const workspace = await apiRequest<{
+        profile: StudentProfile | null;
+        roadmap: Roadmap | null;
+        completedProjectsCount: number;
+        totalTrackedProjectsCount: number;
+        completedCoursesCount: number;
+        studyLogs: StudyLog[];
+        directions: CareerDirection[];
+        skills: StudentSkill[];
+        projects: ProjectItem[];
+        resources: LearningResource[];
+        hackathons: HackathonItem[];
+        opportunities: OpportunityItem[];
+        notifications: NotificationItem[];
+        preferences: NotificationPreferences;
+      }>('/api/workspace');
 
-      setProfile(dashRes.profile);
-      setRoadmap(dashRes.roadmap);
-      setCompletedProjectsCount(dashRes.completedProjectsCount);
-      setTotalTrackedProjectsCount(dashRes.totalTrackedProjectsCount);
-      setCompletedCoursesCount(dashRes.completedCoursesCount);
-      setStudyLogs(dashRes.studyLogs);
-      setDirections(careersRes.directions);
-      setSkills(skillsRes.skills);
-      setProjects(projectsRes.projects);
-      setResources(resourcesRes.resources);
-      setHackathons(hackRes.hackathons);
-      setOpportunities(oppRes.opportunities);
-      setNotifications(notifRes.notifications);
-      setNotifPrefs(notifRes.preferences);
+      setProfile(workspace.profile);
+      setRoadmap(workspace.roadmap);
+      setCompletedProjectsCount(workspace.completedProjectsCount);
+      setTotalTrackedProjectsCount(workspace.totalTrackedProjectsCount);
+      setCompletedCoursesCount(workspace.completedCoursesCount);
+      setStudyLogs(workspace.studyLogs);
+      setDirections(workspace.directions);
+      setSkills(workspace.skills);
+      setProjects(workspace.projects);
+      setResources(workspace.resources);
+      setHackathons(workspace.hackathons);
+      setOpportunities(workspace.opportunities);
+      setNotifications(workspace.notifications);
+      setNotifPrefs(workspace.preferences);
     } catch {
       // Errors handled via unauthorized handler or view level
     } finally {

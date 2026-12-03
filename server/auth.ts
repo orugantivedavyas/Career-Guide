@@ -7,11 +7,18 @@ const SESSION_COOKIE_NAME = 'cg_session';
 export { SESSION_COOKIE_NAME };
 
 let cachedSessionSecret: string | null = null;
+let warnedMissingVercelSecret = false;
 
 function getSessionSecret(): string {
-  const envSecret = process.env.SESSION_SECRET?.trim();
+  const envSecret = process.env.SESSION_SECRET?.trim() || process.env.AUTH_SECRET?.trim();
   if (envSecret && envSecret.length >= 16) {
     return envSecret;
+  }
+  if (process.env.VERCEL && !warnedMissingVercelSecret) {
+    warnedMissingVercelSecret = true;
+    console.warn(
+      'Career Guide: SESSION_SECRET is not set. Multi-container Vercel deployments should define SESSION_SECRET in Environment Variables.'
+    );
   }
   if (cachedSessionSecret) {
     return cachedSessionSecret;
@@ -63,14 +70,21 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 export interface SessionPayload {
   userId: number;
   email: string;
+  fullName?: string;
   role: UserRole;
   exp: number;
 }
 
-export function signSessionToken(userId: number, email: string, role: UserRole): string {
+export function signSessionToken(
+  userId: number,
+  email: string,
+  role: UserRole,
+  fullName?: string
+): string {
   const payload: SessionPayload = {
     userId,
     email,
+    ...(fullName ? { fullName } : {}),
     role,
     exp: Date.now() + 7 * 24 * 60 * 60 * 1000,
   };
@@ -213,9 +227,50 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
     return;
   }
 
-  const row = db
+  let row = db
     .prepare('SELECT id, email, full_name, role FROM users WHERE id = ?')
     .get(payload.userId) as { id: number; email: string; full_name: string; role: UserRole } | undefined;
+
+  if (
+    process.env.VERCEL &&
+    payload.role === 'student' &&
+    payload.userId > 1 &&
+    payload.email &&
+    (!row || row.email !== payload.email)
+  ) {
+    const byEmail = db
+      .prepare('SELECT id, email, full_name, role FROM users WHERE email = ?')
+      .get(payload.email) as { id: number; email: string; full_name: string; role: UserRole } | undefined;
+
+    if (byEmail && byEmail.role === 'student') {
+      row = byEmail;
+    } else if (!byEmail) {
+      const safeName = (payload.fullName || payload.email.split('@')[0] || 'Student').slice(0, 100);
+      try {
+        if (!row) {
+          db.prepare(
+            "INSERT INTO users (id, email, full_name, password_hash, role) VALUES (?, ?, ?, '!serverless-session-hydrated!', 'student')"
+          ).run(payload.userId, payload.email, safeName);
+        } else {
+          db.prepare(
+            "INSERT INTO users (email, full_name, password_hash, role) VALUES (?, ?, '!serverless-session-hydrated!', 'student')"
+          ).run(payload.email, safeName);
+        }
+        row = db
+          .prepare('SELECT id, email, full_name, role FROM users WHERE email = ?')
+          .get(payload.email) as { id: number; email: string; full_name: string; role: UserRole } | undefined;
+      } catch {
+        row = db
+          .prepare('SELECT id, email, full_name, role FROM users WHERE email = ?')
+          .get(payload.email) as { id: number; email: string; full_name: string; role: UserRole } | undefined;
+      }
+    }
+
+    if (row) {
+      db.prepare('INSERT OR IGNORE INTO student_profiles (user_id) VALUES (?)').run(row.id);
+      db.prepare('INSERT OR IGNORE INTO notification_preferences (user_id) VALUES (?)').run(row.id);
+    }
+  }
 
   if (!row) {
     if (cookieToken) {
