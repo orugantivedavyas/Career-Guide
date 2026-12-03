@@ -105,14 +105,23 @@ export function CareerDiscoveryPage({
           <p className="text-sm text-[#44474E] max-w-lg">
             Click &quot;Generate Career Suggestions&quot; to receive tailored career directions with required education, beginner projects, trade-offs, and low-risk weekend experiments.
           </p>
-          <button
-            type="button"
-            onClick={handleDiscover}
-            disabled={discovering}
-            className="mt-2 px-5 py-2.5 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer"
-          >
-            {discovering ? 'Analyzing Profile...' : 'Discover Directions Now'}
-          </button>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={handleDiscover}
+              disabled={discovering}
+              className="px-5 py-2.5 rounded-lg bg-[#0F294A] text-white text-sm font-medium cursor-pointer disabled:opacity-60"
+            >
+              {discovering ? 'Analyzing Profile...' : 'Discover Directions Now'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('streams')}
+              className="px-5 py-2.5 rounded-lg border border-[#C4C6CF] bg-white text-[#1B1B1E] hover:bg-[#F5F3F6] text-sm font-medium cursor-pointer"
+            >
+              Explore Stream &amp; Path Guidance
+            </button>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

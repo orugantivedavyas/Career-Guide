@@ -13,6 +13,7 @@ import {
   verifyPassword,
 } from './auth.ts';
 import {
+  AiServiceError,
   analyzeSkillGapWithAi,
   askCareerMentorWithAi,
   compareCareersWithAi,
@@ -488,7 +489,9 @@ apiRouter.post('/profile/interpret', requireAuth, aiLimiter, async (req: Authent
     ).run(result.profileSummary, JSON.stringify(result.unknowns), userId);
     res.json({ profile: getProfileRow(userId) });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'Could not interpret profile.' });
+    res.status(err instanceof AiServiceError ? err.status : 502).json({
+      error: err instanceof Error ? err.message : 'Could not interpret profile.',
+    });
   }
 });
 
@@ -586,7 +589,9 @@ apiRouter.post('/careers/discover', requireAuth, aiLimiter, async (req: Authenti
       })),
     });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'Career discovery failed.' });
+    res.status(err instanceof AiServiceError ? err.status : 502).json({
+      error: err instanceof Error ? err.message : 'Career discovery failed.',
+    });
   }
 });
 
@@ -638,7 +643,9 @@ apiRouter.post('/careers/compare', requireAuth, aiLimiter, async (req: Authentic
     const comparison = await compareCareersWithAi(profile, titles);
     res.json({ comparison });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'Career comparison failed.' });
+    res.status(err instanceof AiServiceError ? err.status : 502).json({
+      error: err instanceof Error ? err.message : 'Career comparison failed.',
+    });
   }
 });
 
@@ -734,7 +741,9 @@ apiRouter.post('/roadmap/generate', requireAuth, aiLimiter, async (req: Authenti
       preservedCompletedCount: completedTitles.length,
     });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'Roadmap generation failed.' });
+    res.status(err instanceof AiServiceError ? err.status : 502).json({
+      error: err instanceof Error ? err.message : 'Roadmap generation failed.',
+    });
   }
 });
 
@@ -933,7 +942,9 @@ apiRouter.post('/skills/analyze', requireAuth, aiLimiter, async (req: Authentica
       })),
     });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'Skill gap analysis failed.' });
+    res.status(err instanceof AiServiceError ? err.status : 502).json({
+      error: err instanceof Error ? err.message : 'Skill gap analysis failed.',
+    });
   }
 });
 
@@ -1349,7 +1360,9 @@ apiRouter.post('/mentor/chat', requireAuth, aiLimiter, async (req: Authenticated
     );
     res.json({ conversationId, reply });
   } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'AI Mentor is unavailable right now.' });
+    res.status(err instanceof AiServiceError ? err.status : 502).json({
+      error: err instanceof Error ? err.message : 'AI Mentor is unavailable right now.',
+    });
   }
 });
 
